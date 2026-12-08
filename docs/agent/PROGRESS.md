@@ -1,6 +1,6 @@
 # Progress Board
 
-> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T10 complete; workspace import committed for push (S014)
+> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T11 complete (S015); next P0-T12
 > **Rule:** this file describes what actually happened. When it disagrees with the roadmap, this file is right and the roadmap gets corrected.
 
 ---
@@ -11,7 +11,7 @@
 |---|---|
 | Project status | `IN PROGRESS` |
 | Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T10 complete; next exact task: P0-T11 discovery-server and config-server) |
+| Phase status | `IN_PROGRESS` (P0-T11 completed by Codex S015 on 2026-12-08; next exact task: P0-T12 gateway skeleton) |
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
@@ -25,7 +25,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 59 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: `mvnw.cmd -q verify` green — 136 unit + 22 ITs (158 total), 0 failures/errors/skips on JDK 24 |
+| P0 | Foundation and platform | IN_PROGRESS | 65 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: `mvnw.cmd -q verify` green — 160 tests, 0 failures/errors/skips on JDK 24 |
 | P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
@@ -69,7 +69,8 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T7 | `platform-observability`: JSON logging, redaction test, Micrometer common tags, outbox backlog gauge | complete (Codex S010; full reactor green) |
 | P0 | P0-T10 | PostgreSQL schemas, per-service roles/grants, extensions and isolation test | complete (Codex S011; full reactor green) |
 | P0 | P0-T8 | `platform-test`: container base class, JWT factory, fixtures, ArchUnit rules, H2 ban | complete (Codex S012; full reactor green) |
-| P0 | P0-T11 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | not started; P0-T11 next |
+| P0 | P0-T11 | `discovery-server` Eureka, Git-backed `config-server`, and config repository layout | complete (S015; full reactor green) |
+| P0 | P0-T12 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | not started; P0-T12 next |
 
 ---
 

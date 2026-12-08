@@ -510,3 +510,29 @@
 - `git push -u origin chore/khmercraft-workspace-import` — exit 0; branch created and upstream tracking configured.
 - GitHub PR URL: `https://github.com/SoSereysokbotra/java-microservice/pull/new/chore/khmercraft-workspace-import`.
 - Updated `HANDOFF.md` with the confirmed remote state and next action.
+
+## S015 — 2026-12-08 — P0-T11 discovery and configuration servers — Codex
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/ISSUES.md`, `docs/agent/BUGS.md`, `docs/agent/MISTAKES.md`, `docs/agent/TECH_DEBT.md`, `docs/agent/LESSONS_LEARNED.md`, `docs/agent/TRACEABILITY.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/phases/PHASE-P0.md`, `docs/architecture/SERVICE_CATALOG.md`, `docs/architecture/DATA_MODEL.md`, `docs/architecture/API_CONTRACT_STRATEGY.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/quality/TEST_STRATEGY.md`, `docs/decisions/open-questions.md`, and `spring-boot-microservices-migration.md` §§13–14.
+**Claim:** P0-T11 on `feat/p0-platform-services-t11`: standalone Eureka, Git-backed Config Server and documented config repo layout.
+
+**Work done**
+- Confirmed PR #1 merged and fast-forwarded local `main` to `05ab9f8`; created the task branch from that commit.
+- Added standalone Eureka server on port 8761 with health and registry API integration coverage.
+- Added Spring Cloud Config Server on port 8888 with required `CONFIG_REPO_URI`, optional search path override, startup clone, and a Git-backed config retrieval/health integration test.
+- Documented the standard config file layout, local workspace Git backend, private-network boundary, and non-secret-only rule. Recorded Q-36 for the default local repo versus a dedicated shared repo.
+- Corrected the stale S014 handoff statement that `main` still held only README.
+
+**Verification**
+- Baseline `mvnw.cmd -q verify` on JDK 24 — exit 0; 158 tests, 0 failures/errors/skips.
+- `mvnw.cmd -q -pl platform-services/discovery-server -am verify` — exit 0; Eureka health and registry endpoints passed.
+- The first Config Server integration run correctly exposed an unhealthy client-side Config Server probe; disabled that probe on the Config Server while retaining its Git repository health indicator. One fixture cleanup attempt was also incompatible with Windows file locks; the fixture now schedules cleanup at JVM exit.
+- `mvnw.cmd -q -pl platform-services/config-server -am verify` — exit 0; Git configuration retrieval and health passed.
+- Final `mvnw.cmd -q verify` on JDK 24 — exit 0; 160 tests, 0 failures/errors/skips.
+- `git diff --check` — exit 0 before final changes were staged.
+
+**State on exit**
+- P0 remains `IN_PROGRESS` at 65%; P0-T11 complete; P0-T12 gateway skeleton next. Q-36 remains open with the local workspace repository as the default.
+
+**S015 final verification follow-up (appended)**
+- After adding graceful shutdown and explicit liveness/readiness assertions, reran `mvnw.cmd -q verify` on JDK 24 — exit 0; 160 tests, 0 failures/errors/skips across 28 Surefire/Failsafe reports.
+- `git diff --check` — exit 0 before the final test run.

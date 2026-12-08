@@ -7,9 +7,9 @@
 | Field | Value |
 |---|---|
 | Current phase | `P0 — Foundation and Platform` |
-| Phase status | `IN_PROGRESS` — P0-T10 complete; workspace import committed on `chore/khmercraft-workspace-import` (S014, 2026-12-08) |
-| Last completed task | P0-T10: PostgreSQL service schemas/roles and schema isolation test; source workspace import committed |
-| Next exact action | Open [the workspace import PR](https://github.com/SoSereysokbotra/java-microservice/pull/new/chore/khmercraft-workspace-import) to `main`; after merge, implement P0-T11 in `platform-services/discovery-server` and `platform-services/config-server`. |
+| Phase status | `IN_PROGRESS` — P0-T11 completed by Codex S015 (2026-12-08); working on `feat/p0-platform-services-t11` |
+| Last completed task | P0-T11: standalone Eureka registry, Git-backed Config Server, config repository layout and integration coverage |
+| Next exact action | Start P0-T12 in `platform-services/gateway`; implement the `/internal/**` external rejection first, then the phase’s routes/CORS/rate-limit/correlation requirements. |
 
 ## 2. Verification status
 
@@ -25,30 +25,33 @@
 | `git diff --cached --check` before workspace import commits | Exit 0 after correcting one trailing space in `EVENT_AND_SAGA_DESIGN.md` |
 | `git check-ignore -q deploy/compose/.env` | Exit 0; local compose credentials remain ignored |
 | `git push -u origin chore/khmercraft-workspace-import` | Exit 0; branch tracks `origin/chore/khmercraft-workspace-import`; GitHub printed the PR URL above |
+| `git pull --ff-only origin main` | Exit 0; fast-forwarded local `main` to merged PR #1, `05ab9f8` |
+| `mvnw.cmd -q verify` (baseline, JDK 24) | Exit 0; 158 tests, 0 failures/errors/skips |
+| `mvnw.cmd -q -pl platform-services/discovery-server -am verify` | Exit 0; discovery health and Eureka registry integration test passed |
+| `mvnw.cmd -q -pl platform-services/config-server -am verify` | Exit 0; Config Server Git retrieval and health integration test passed |
+| `mvnw.cmd -q verify` (final, JDK 24) | Exit 0; 160 tests, 0 failures/errors/skips |
 
 ## 3. Files touched
 
 | Path | Purpose |
 |---|---|
-| `README.md` | Preserved existing KhmerCraft title/content; included in initial repository commit |
-| `.gitignore` | Committed separately to ignore build artifacts and local secrets |
-| `AGENTS.md` | Add branch, atomic commit, and pull request policy to §11 |
-| `docs/agent/EXECUTION_RULES.md` | Define branch naming, commit scope/message, and merge rules |
-| `docs/quality/DEFINITION_OF_DONE.md` | Add commit and PR checks to L1 |
-| `docs/decisions/ADR-INDEX.md` | Register ADR-0020 |
-| `docs/decisions/ADR-0020-branch-and-commit-discipline.md` | Record the accepted workflow decision |
-| `docs/agent/PROGRESS.md` | Record S014 workspace import while preserving P0 state |
-| `docs/agent/SESSION_LOG.md` | Append S014 with documents read and Git evidence |
+| `platform-services/discovery-server/` | Standalone Eureka server with health/registry integration test |
+| `platform-services/config-server/` | Git-backed Spring Cloud Config server with startup clone, health and configuration-retrieval integration test |
+| `deploy/config-repo/README.md` | Document local/shared Git config layout and non-secret policy |
+| `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md` | Document ports, backend settings, health behavior and private-network boundary |
+| `docs/decisions/open-questions.md` | Record Q-36 on local vs dedicated config repository topology |
+| `docs/phases/PHASE-P0.md` | Mark P0-T11 complete with evidence |
+| `docs/agent/PROGRESS.md` | Record S015, 65% P0 progress and next task |
+| `docs/agent/SESSION_LOG.md` | Append S015 with documents read and verification evidence |
 | `docs/agent/HANDOFF.md` | Rewrite this handoff snapshot |
 
 ## 4. Open decisions
 
-Q-34 (schema/role identifiers) and Q-35 (four-connection role cap) remain open with defaults applied. Q-33 is answered (`pgsty/minio`). None blocks P0-T11.
+Q-34 (schema/role identifiers), Q-35 (four-connection role cap), and Q-36 (Config Server repository topology) remain open with defaults applied. Q-33 is answered (`pgsty/minio`). None blocks P0-T12.
 
 ## 5. Known broken / partial
 
-- GitHub `main` still contains only the README bootstrap. The complete workspace import is committed locally on `chore/khmercraft-workspace-import`; push it and open a PR to `main`.
-- The import branch includes `docs/git-workflow` as an ancestor, so its PR will also carry ADR-0020 and the repository rules. The standalone policy branch remains pushed.
+- Workspace import PR #1 is merged to `main` (`05ab9f8`); local `main` is up to date. Current P0-T11 branch is local and has not been pushed yet.
 - P0 G0 remains open: application JSON log output in a running service, CI/image path, end-to-end trace, alert firing, timed rollback, and gateway rate-limit evidence are still outstanding.
 - Existing tracked debt remains: traceability is not feature-verified (TD-001); gateway same-origin CSRF is P0-T12 work (TD-009); AsyncAPI schemas and producer tests remain TD-010.
 - No known build or test failure.
@@ -61,7 +64,7 @@ Q-34 (schema/role identifiers) and Q-35 (four-connection role cap) remain open w
 | `AGENTS.md`, `ENGINEERING_STANDARDS.md` | Normative engineering instructions; follow ADR-0020 for further policy changes |
 | `docs/architecture/*`, `docs/decisions/ADR-*` | Accepted architecture decisions; use their decision process for changes |
 | `docs/quality/*` | Engineering Lead-owned quality gates; do not change beyond this explicit workflow policy request |
-| P0-T12 through P0-T17 and all later-phase service modules | Later tasks; do not pre-build them |
+| P0-T12 through P0-T17 and all later-phase service modules | Later tasks; do not pre-build them in this session |
 
 ## 7. Environment notes
 
@@ -70,7 +73,7 @@ Q-34 (schema/role identifiers) and Q-35 (four-connection role cap) remain open w
 | Workspace | `D:\Java + Microservice` |
 | Java | Default PATH has Java 11; use JDK 24 at `C:\Program Files\Java\jdk-24` (builds with Java release 21) |
 | Maven | `mvnw.cmd`; Maven wrapper distribution cached under `%TEMP%\khmercraft-maven-cache` |
-| Git | Current branch `chore/khmercraft-workspace-import`; commit identity configured; push pending at handoff snapshot |
+| Git | `main` tracks merged `origin/main`; current branch `feat/p0-platform-services-t11`; commit identity configured |
 | Docker | Docker Desktop 29.5.2 / API 1.54 reachable; Testcontainers cleanup completed |
 | Compose stack | Running as project `khmercraft`: Postgres :5432, Redis :6379, RabbitMQ :5672/:15672, Mailpit :1025/:8025, MinIO :9000/:9001; healthy, loopback only |
 | Compose credentials | Distinct role passwords and infrastructure credentials are in ignored `deploy/compose/.env`; never put values in tracked files or logs |
