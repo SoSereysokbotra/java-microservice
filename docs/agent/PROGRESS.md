@@ -1,6 +1,6 @@
 # Progress Board
 
-> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T8 complete (S012); Git workflow policy recorded in ADR-0020 (S013)
+> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T10 complete; workspace import committed for push (S014)
 > **Rule:** this file describes what actually happened. When it disagrees with the roadmap, this file is right and the roadmap gets corrected.
 
 ---
@@ -11,7 +11,7 @@
 |---|---|
 | Project status | `IN PROGRESS` |
 | Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T8 completed by Codex S012 on 2026-12-08; next exact task: P0-T11 discovery-server and config-server) |
+| Phase status | `IN_PROGRESS` (P0-T10 complete; next exact task: P0-T11 discovery-server and config-server) |
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |

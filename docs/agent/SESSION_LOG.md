@@ -472,3 +472,36 @@
 
 **State on exit**
 - P0 remains `IN_PROGRESS` at 59%, with P0-T8 complete and P0-T11 next. `main` tracks `origin/main`; the policy branch tracks `origin/docs/git-workflow`. Compose stack remains up and healthy.
+
+## S014 — 2026-12-08 — Commit and publish KhmerCraft workspace — Codex
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/ISSUES.md`, `docs/agent/BUGS.md`, `docs/agent/MISTAKES.md`, `docs/agent/TECH_DEBT.md`, `docs/agent/LESSONS_LEARNED.md`, `docs/agent/TRACEABILITY.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/quality/DEFINITION_OF_DONE.md`, `docs/decisions/ADR-INDEX.md`, `docs/decisions/ADR-TEMPLATE.md`, `docs/phases/PHASE-P0.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/architecture/SERVICE_CATALOG.md`, `docs/architecture/DATA_MODEL.md`, `docs/architecture/API_CONTRACT_STRATEGY.md`, and `spring-boot-microservices-migration.md` §§19–23.
+**Scope:** publish the remaining committed workspace on a feature branch, keeping rollback units grouped by logical outcome.
+
+**Work done**
+- Created `chore/khmercraft-workspace-import` from `docs/git-workflow`.
+- Corrected the Maven wrapper JAR ignore exception in `.gitignore`; local `.env` remains ignored.
+- Added the build/scaffold and project blueprint, then committed platform-common, platform-security, platform-messaging, platform-observability, platform-test, dev infrastructure (P0-T9), and PostgreSQL schema isolation (P0-T10) as separate logical commits. Added the planned deployment directory placeholders separately.
+- Corrected one trailing space in `docs/architecture/EVENT_AND_SAGA_DESIGN.md` before its commit.
+- Did not run verification commands in this session; the last recorded full reactor result remains S012 (158 tests green). This session only staged and committed the existing workspace.
+
+**Commits**
+- `b55c8cd` `chore(repo): correct Maven wrapper ignore exception`
+- `e12ed12` `P0/engineering: import build scaffold and project blueprint (S014)`
+- `921e546` `P0/platform-common: add shared domain and error primitives (P0-T3, P0-T4)`
+- `5127d65` `P0/platform-security: add JWT and ownership foundations (P0-T5)`
+- `baf4430` `P0/platform-messaging: add outbox, consumers, and backlog metrics (P0-T6, P0-T7)`
+- `3b10b24` `P0/platform-observability: add JSON logging and redaction (P0-T7)`
+- `c1a13de` `P0/platform-test: add reusable integration and architecture fixtures (P0-T8)`
+- `59f2d9e` `P0/deploy: add local development infrastructure stack (P0-T9)`
+- `5aa5ed7` `P0/postgres: isolate service schemas and roles (P0-T10)`
+- `ce3e377` `chore(deploy): add planned deployment layout`
+
+**Verification**
+- `git diff --cached --check` before each logical commit — passed; one documentation trailing space was corrected first.
+- `git check-ignore -q deploy/compose/.env` — passed; local compose credentials are excluded.
+- Full test suite — not run in S014; retain the last S012 result without claiming a new test run.
+- Push status — pending; push `chore/khmercraft-workspace-import` after this log/handoff commit.
+
+**Left undone / next exact action**
+- Push the import branch and create a PR to `main`. GitHub CLI/plugin is not available here; use the PR URL printed by `git push`.
+- P0 remains `IN_PROGRESS` at 59%; P0-T11 (discovery-server and config-server) is next after the import PR is merged.
