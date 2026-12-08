@@ -72,7 +72,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T11 | `discovery-server` Eureka, Git-backed `config-server`, and config repository layout | complete (S015; full reactor green) |
 | P0 | P0-T12 | Reactive gateway skeleton, CORS, same-origin CSRF guard, Redis/Bucket4j rate limits, correlation id and optional JWT pre-check | complete (S016; 5 integration + 1 unit test green) |
 | P0 | P0-T13 | Reference service end-to-end harness | complete (S017; 169 full-reactor tests green) |
-| P0 | P0-T14 | CI pipeline with path filters and all gates | in progress (S018; local gates green; PR #3 blocked by fail-closed Trivy findings, ISS-012 / Q-37) |
+| P0 | P0-T14 | CI pipeline with path filters and all gates | blocked (S018; local/remote Maven gates green; PR #3 image scan red, ISS-012; user chose to retain Boot 3.5 per Q-37) |
 | P0 | P0-T15 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining |
 
 ---
@@ -110,7 +110,7 @@ Full register: [`ISSUES.md`](ISSUES.md).
 | Services implemented | 0 / 19 |
 | Migrations applied | 0 |
 | Events wired | 0 / ~40 |
-| Open Q-entries | 31 open (Q-01…Q-18, Q-23…Q-32, Q-34…Q-37); Q-33 answered |
+| Open Q-entries | 30 open (Q-01…Q-18, Q-23…Q-32, Q-34…Q-36); Q-33 and Q-37 answered |
 | Open bugs | 0 |
 | Technical debt items | 10 (TD-001…TD-010) |
 

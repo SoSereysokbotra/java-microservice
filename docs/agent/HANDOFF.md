@@ -1,15 +1,15 @@
 # Handoff
 
-> **Status:** LIVE — rewritten at the end of every session. Snapshot after the T14 PR scan rerun.
+> **Status:** LIVE — rewritten at the end of every session. Snapshot after user decision Q-37.
 
 ## 1. Phase state
 
 | Field | Value |
 |---|---|
 | Current phase | `P0 — Foundation and Platform` |
-| Phase status | `IN_PROGRESS`; P0-T14 is blocked by ISS-012 / Q-37 on `feat/p0-ci-t14`; G0 is not met |
+| Phase status | `IN_PROGRESS`; P0-T14 is blocked by ISS-012 on `feat/p0-ci-t14`; G0 is not met |
 | Last completed task | P0-T13: reference service end-to-end harness, merged to `main` |
-| Next exact action | Resolve Q-37's platform-version policy. Keep PR #3 open and unmerged while Trivy reports high/critical findings. After the approved dependency policy is applied, rerun `mvnw.cmd -q verify`, rebuild and scan the reference image, and require all PR checks green before squash-merge. Start P0-T15 from latest `main` only after that merge. |
+| Next exact action | Keep PR #3 open and unmerged while Trivy reports high/critical findings. The user chose to retain Boot 3.5 (Q-37); apply compatible supported patches only, rerun `mvnw.cmd -q verify`, rebuild and scan the reference image, and require all PR checks green before squash-merge. Start P0-T15 from latest `main` only after that merge. |
 
 ## 2. Verification status
 
@@ -24,6 +24,7 @@
 | GitHub PR #3, contracts, secret scan, path selection, whitespace | Passed |
 | GitHub PR #3, first Trivy scan | Failed as designed: 16 high OS findings and 11 high + 7 critical Java findings |
 | GitHub PR #3, dependency review | First attempt failed because dependency graph was disabled. Repository dependency graph and vulnerability alerts were enabled; rerun passed. |
+| GitHub PR #3 at commit `7a31fcf` | Maven and all other checks passed; Trivy image scan failed on high/critical findings. |
 
 ## 3. Files touched
 
@@ -37,13 +38,13 @@
 
 ## 4. Open decisions
 
-- Q-37 asks whether to keep the normative Spring Boot 3.5.x baseline and hold the PR, or approve a supported Spring Boot 4.x migration through an ADR. Default: keep the normative baseline and do not suppress scan findings.
+- Q-37 is answered: retain the normative Spring Boot 3.5.x baseline and leave PR #3 blocked. Do not suppress scan findings or make a major-version change.
 - Q-01 remains open; Pact provider checks are deferred to P6.
 - PR #3 is https://github.com/SoSereysokbotra/java-microservice/pull/3. Do not merge until the vulnerability policy is resolved and every check passes.
 
 ## 5. Known broken / partial
 
-- Local Maven verification passes. The remote image scan fails on high/critical OS and Java dependencies; this blocks PR merge. See ISS-012 / Q-37.
+- Local and remote Maven verification passes. The remote image scan fails on high/critical OS and Java dependencies; this blocks PR merge. See ISS-012. The user chose to retain the Boot 3.5 baseline in Q-37.
 - The initial Dependency Review attempt failed while the repository dependency graph was disabled. Dependency graph and vulnerability alerts are enabled now; its rerun passed.
 - P0 G0 remains open: alert demonstration, timed rollback, and other foundation evidence are still outstanding. P0-T14 is not complete; T15-T17 remain.
 

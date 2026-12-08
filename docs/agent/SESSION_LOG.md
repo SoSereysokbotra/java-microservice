@@ -626,3 +626,6 @@
 - Dependency Review initially failed because the repository dependency graph was disabled. Enabled dependency graph and vulnerability alerts with the GitHub repository API, then requested a rerun of failed jobs. Verify that rerun's result before reporting the PR status.
 - Updated `ISSUES.md`, `open-questions.md`, `PROGRESS.md`, `PHASE-P0.md`, infrastructure/quality-gate docs, and this handoff. T14 remains in progress at 76%; its task checkbox is intentionally open.
 - Dependency Review rerun passed after enabling the repository dependency graph and vulnerability alerts. The only failing job on PR #3 is the reference-image Trivy scan; PR #3 remains blocked by ISS-012 / Q-37.
+- User answered Q-37 on 2026-12-08: keep the normative Spring Boot 3.5 baseline and leave PR #3 blocked. No Boot major-version change or scan suppression is authorized.
+- Latest PR head `7a31fcf96b8dc52d69c140212d0f6b702eb85a82`: Maven, contracts, dependency review, secrets, selector, and whitespace jobs passed; Trivy failed on the same image findings. Remote Maven completed green with 169 tests, 0 failures/errors/skips.
+- T14 remains blocked in `PROGRESS.md` at P0 76%. Do not begin T15 until T14 is resolved and merged, per the user's branch sequence.
