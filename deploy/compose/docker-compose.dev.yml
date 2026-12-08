@@ -1,0 +1,136 @@
+# KhmerCraft local development infrastructure (P0-T9; spec §11.8, INFRASTRUCTURE_AND_DEPLOYMENT §2).
+#
+#   cp deploy/compose/.env.example deploy/compose/.env        # once; .env is gitignored (A-17)
+#   docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait
+#   # For a database volume created before P0-T10, apply its mounted role/schema bootstrap once:
+#   docker compose -f deploy/compose/docker-compose.dev.yml exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d khmercraft -f /docker-entrypoint-initdb.d/10-service-schemas.sql'
+#   docker compose -f deploy/compose/docker-compose.dev.yml --profile search up -d --wait   # + OpenSearch
+#
+# Services run from the IDE against this stack; they are not containerised in development.
+# Every container has a health check, and every port binds to 127.0.0.1 only.
+
+name: khmercraft
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "max_connections=100"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?copy deploy/compose/.env.example to deploy/compose/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy deploy/compose/.env.example to deploy/compose/.env}
+      POSTGRES_DB: khmercraft
+      DB_API_GATEWAY_PASSWORD: ${DB_API_GATEWAY_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_DISCOVERY_SERVER_PASSWORD: ${DB_DISCOVERY_SERVER_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_CONFIG_SERVER_PASSWORD: ${DB_CONFIG_SERVER_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_CATALOG_PASSWORD: ${DB_CATALOG_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_STORE_PASSWORD: ${DB_STORE_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_CART_PASSWORD: ${DB_CART_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_ORDER_PASSWORD: ${DB_ORDER_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_PAYMENT_PASSWORD: ${DB_PAYMENT_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_MEDIA_PASSWORD: ${DB_MEDIA_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_REVIEW_PASSWORD: ${DB_REVIEW_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_PAYOUT_PASSWORD: ${DB_PAYOUT_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_PROMOTION_PASSWORD: ${DB_PROMOTION_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_POS_PASSWORD: ${DB_POS_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_SUPPORT_PASSWORD: ${DB_SUPPORT_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_NOTIFICATION_PASSWORD: ${DB_NOTIFICATION_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_ANALYTICS_PASSWORD: ${DB_ANALYTICS_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_SHARE_PASSWORD: ${DB_SHARE_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - "pgdata:/var/lib/postgresql/data"
+      - "./postgres/10-service-schemas.sql:/docker-entrypoint-initdb.d/10-service-schemas.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d khmercraft"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?copy deploy/compose/.env.example to deploy/compose/.env}", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    hostname: khmercraft-rabbitmq   # stable node name, so the data volume survives recreation
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?copy deploy/compose/.env.example to deploy/compose/.env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?copy deploy/compose/.env.example to deploy/compose/.env}
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes: ["rabbitmqdata:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # S3-compatible media storage, local/dev only (D11). Upstream MinIO stopped publishing community
+  # images; this is the pgsty community rebuild of the same server, approved in Q-33 and pinned by
+  # digest (supply-chain control: a retagged image cannot slip in).
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?copy deploy/compose/.env.example to deploy/compose/.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?copy deploy/compose/.env.example to deploy/compose/.env}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["miniodata:/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+  # Optional (D10: PostgreSQL FTS first). Start with --profile search.
+  opensearch:
+    image: opensearchproject/opensearch:2.19.8
+    profiles: ["search"]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: ["opensearchdata:/usr/share/opensearch/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  rabbitmqdata:
+  miniodata:
+  opensearchdata:
