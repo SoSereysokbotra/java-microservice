@@ -505,3 +505,8 @@
 **Left undone / next exact action**
 - Push the import branch and create a PR to `main`. GitHub CLI/plugin is not available here; use the PR URL printed by `git push`.
 - P0 remains `IN_PROGRESS` at 59%; P0-T11 (discovery-server and config-server) is next after the import PR is merged.
+
+**S014 push follow-up (appended)**
+- `git push -u origin chore/khmercraft-workspace-import` — exit 0; branch created and upstream tracking configured.
+- GitHub PR URL: `https://github.com/SoSereysokbotra/java-microservice/pull/new/chore/khmercraft-workspace-import`.
+- Updated `HANDOFF.md` with the confirmed remote state and next action.

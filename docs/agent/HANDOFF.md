@@ -9,7 +9,7 @@
 | Current phase | `P0 — Foundation and Platform` |
 | Phase status | `IN_PROGRESS` — P0-T10 complete; workspace import committed on `chore/khmercraft-workspace-import` (S014, 2026-12-08) |
 | Last completed task | P0-T10: PostgreSQL service schemas/roles and schema isolation test; source workspace import committed |
-| Next exact action | Open a PR from `chore/khmercraft-workspace-import` to `main`; after merge, implement P0-T11 in `platform-services/discovery-server` and `platform-services/config-server`. |
+| Next exact action | Open [the workspace import PR](https://github.com/SoSereysokbotra/java-microservice/pull/new/chore/khmercraft-workspace-import) to `main`; after merge, implement P0-T11 in `platform-services/discovery-server` and `platform-services/config-server`. |
 
 ## 2. Verification status
 
@@ -24,7 +24,7 @@
 | P0 verification | Last full reactor: 158 tests (136 unit + 22 integration), 0 failures/errors/skips; P0-T11 remains next after the policy branch is merged |
 | `git diff --cached --check` before workspace import commits | Exit 0 after correcting one trailing space in `EVENT_AND_SAGA_DESIGN.md` |
 | `git check-ignore -q deploy/compose/.env` | Exit 0; local compose credentials remain ignored |
-| `git push -u origin chore/khmercraft-workspace-import` | Pending at handoff snapshot; push this branch after recording S014 |
+| `git push -u origin chore/khmercraft-workspace-import` | Exit 0; branch tracks `origin/chore/khmercraft-workspace-import`; GitHub printed the PR URL above |
 
 ## 3. Files touched
 
