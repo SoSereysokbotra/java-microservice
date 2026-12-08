@@ -38,6 +38,7 @@ services:
       DB_ANALYTICS_PASSWORD: ${DB_ANALYTICS_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
       DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
       DB_SHARE_PASSWORD: ${DB_SHARE_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      DB_REFERENCE_PASSWORD: ${DB_REFERENCE_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - "pgdata:/var/lib/postgresql/data"
@@ -107,6 +108,36 @@ services:
       timeout: 3s
       retries: 20
       start_period: 5s
+    restart: unless-stopped
+
+  # P0-T13 verification harness. Not a product service; start only for the platform demo.
+  reference-service:
+    profiles: ["reference"]
+    build:
+      context: ../..
+      dockerfile: platform-services/reference-service/Dockerfile
+    image: khmercraft/reference-service:local
+    environment:
+      PORT: 8081
+      DB_REFERENCE_URL: jdbc:postgresql://postgres:5432/khmercraft?currentSchema=reference_service
+      DB_REFERENCE_USER: svc_reference_service
+      DB_REFERENCE_PASSWORD: ${DB_REFERENCE_PASSWORD:?copy the updated .env.example to deploy/compose/.env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318/v1/traces}
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
     restart: unless-stopped
 
   # Optional (D10: PostgreSQL FTS first). Start with --profile search.

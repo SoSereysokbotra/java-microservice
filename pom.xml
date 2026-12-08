@@ -42,6 +42,7 @@
     <module>platform/platform-observability</module>
     <module>platform/platform-test</module>
     <module>platform-services/gateway</module>
+    <module>platform-services/reference-service</module>
     <module>platform-services/config-server</module>
     <module>platform-services/discovery-server</module>
   </modules>

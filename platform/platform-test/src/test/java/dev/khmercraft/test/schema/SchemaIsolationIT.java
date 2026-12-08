@@ -56,9 +56,19 @@ class SchemaIsolationIT {
                 assertThat(result.getInt(1)).isEqualTo(19);
             }
             try (ResultSet result = statement.executeQuery(
-                    "SELECT count(*) FROM pg_roles WHERE left(rolname, 4) = 'svc_'")) {
+                    "SELECT count(*) FROM pg_roles WHERE left(rolname, 4) = 'svc_' AND rolname <> 'svc_reference_service'")) {
                 assertThat(result.next()).isTrue();
                 assertThat(result.getInt(1)).isEqualTo(19);
+            }
+            try (ResultSet result = statement.executeQuery(
+                    "SELECT count(*) FROM pg_roles WHERE rolname = 'svc_reference_service' AND rolconnlimit = 4")) {
+                assertThat(result.next()).isTrue();
+                assertThat(result.getInt(1)).isEqualTo(1);
+            }
+            try (ResultSet result = statement.executeQuery(
+                    "SELECT count(*) FROM pg_namespace WHERE nspname = 'reference_service'")) {
+                assertThat(result.next()).isTrue();
+                assertThat(result.getInt(1)).isEqualTo(1);
             }
             try (ResultSet result = statement.executeQuery(
                     "SELECT extname FROM pg_extension WHERE extname = 'pg_trgm'")) {
@@ -126,7 +136,8 @@ class SchemaIsolationIT {
             "DB_NOTIFICATION_PASSWORD",
             "DB_ANALYTICS_PASSWORD",
             "DB_ADMIN_PASSWORD",
-            "DB_SHARE_PASSWORD"
+            "DB_SHARE_PASSWORD",
+            "DB_REFERENCE_PASSWORD"
         }) {
             passwords.put(environmentName, UUID.randomUUID().toString());
         }

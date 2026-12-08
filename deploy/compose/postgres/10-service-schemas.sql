@@ -24,6 +24,7 @@
 \getenv analytics_password DB_ANALYTICS_PASSWORD
 \getenv admin_password DB_ADMIN_PASSWORD
 \getenv share_password DB_SHARE_PASSWORD
+\getenv reference_service_password DB_REFERENCE_PASSWORD
 
 -- TODO(decision): The spec defines per-service schemas and roles but not their identifiers.
 -- Default applied: schema = service name with underscores; role = svc_<schema>. See Q-34.
@@ -88,6 +89,9 @@ SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L CONNECTION LIMIT 4', 'svc_ad
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L CONNECTION LIMIT 4', 'svc_share', :'share_password')
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'svc_share') \gexec
 SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L CONNECTION LIMIT 4', 'svc_share', :'share_password') \gexec
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L CONNECTION LIMIT 4', 'svc_reference_service', :'reference_service_password')
+ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'svc_reference_service') \gexec
+SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L CONNECTION LIMIT 4', 'svc_reference_service', :'reference_service_password') \gexec
 \o
 
 REVOKE CONNECT, TEMPORARY ON DATABASE khmercraft FROM PUBLIC;
@@ -122,7 +126,8 @@ BEGIN
             ('notification', 'svc_notification'),
             ('analytics', 'svc_analytics'),
             ('admin', 'svc_admin'),
-            ('share', 'svc_share')
+            ('share', 'svc_share'),
+            ('reference_service', 'svc_reference_service')
         ) AS services(schema_name, role_name)
     LOOP
         EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I', service_row.schema_name, service_row.role_name);
