@@ -38,6 +38,8 @@ Every container has a health check (`--wait` blocks until all are healthy) and e
 
 Services run **from the IDE**, not in containers, during development: hot reload and debugger attachment matter more than parity, which the integration tests provide. One command must bring up every dependency; a clean checkout passes `./mvnw -q verify` with only Docker running (spec §23.6). `verify` runs unit tests (Surefire, `*Test`) and Testcontainers integration tests (Failsafe, `*IT`, enabled in the root POM since P0-T6).
 
+The Eureka discovery server runs standalone on port `8761`; it does not register itself or query a peer registry. Its health endpoint is `/actuator/health`, and the registry API is `/eureka/**`. Keep the registry reachable only from the private service network in shared environments.
+
 Java 21 (Temurin) is mandatory; the committed Maven wrapper is the only build entry point.
 
 ---
