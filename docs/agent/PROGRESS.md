@@ -15,7 +15,7 @@
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
-| Blocking issues | none — Docker engine reachable since S008 (ISS-002 mitigated); full reactor incl. Testcontainers ITs passes on JDK 24 |
+| Blocking issues | ISS-012 / Q-37: T14 PR image scan has unresolved high/critical findings under the mandated Spring Boot 3.5.x baseline; keep the PR unmerged pending the architecture/security policy decision |
 
 ---
 
@@ -25,7 +25,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 82 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: T14 `mvnw.cmd -q verify` 169 tests, 0 failures/errors/skips across 31 reports on JDK 24; JaCoCo, Checkstyle, SpotBugs passed |
+| P0 | Foundation and platform | IN_PROGRESS | 76 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: T14 local Maven gates passed (169 tests, 0 failures/errors/skips); PR #3 image scan blocks merge (ISS-012 / Q-37) |
 | P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
@@ -72,7 +72,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T11 | `discovery-server` Eureka, Git-backed `config-server`, and config repository layout | complete (S015; full reactor green) |
 | P0 | P0-T12 | Reactive gateway skeleton, CORS, same-origin CSRF guard, Redis/Bucket4j rate limits, correlation id and optional JWT pre-check | complete (S016; 5 integration + 1 unit test green) |
 | P0 | P0-T13 | Reference service end-to-end harness | complete (S017; 169 full-reactor tests green) |
-| P0 | P0-T14 | CI pipeline with path filters and all gates | complete (S018; 169 tests green; local gates green; remote PR checks pending) |
+| P0 | P0-T14 | CI pipeline with path filters and all gates | in progress (S018; local gates green; PR #3 blocked by fail-closed Trivy findings, ISS-012 / Q-37) |
 | P0 | P0-T15 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining |
 
 ---
@@ -110,7 +110,7 @@ Full register: [`ISSUES.md`](ISSUES.md).
 | Services implemented | 0 / 19 |
 | Migrations applied | 0 |
 | Events wired | 0 / ~40 |
-| Open Q-entries | 30 open (Q-01…Q-18, Q-23…Q-32, Q-34…Q-35); Q-33 answered |
+| Open Q-entries | 31 open (Q-01…Q-18, Q-23…Q-32, Q-34…Q-37); Q-33 answered |
 | Open bugs | 0 |
 | Technical debt items | 10 (TD-001…TD-010) |
 

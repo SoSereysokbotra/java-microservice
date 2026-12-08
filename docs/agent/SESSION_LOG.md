@@ -618,3 +618,11 @@
 **State on exit**
 - P0 remains `IN_PROGRESS` at 82%; T14 complete; T15 (dashboards, alerts, and runbooks) next. G0 is not met.
 - Branch: `feat/p0-ci-t14`; changes are not yet committed or pushed.
+
+**S018 remote verification follow-up (2026-12-08)**
+- Correction to the preliminary state above: T14 is **not complete**, P0 is back at 76%, and T15 is not next until the T14 branch is merged. The implementation was committed as `0b0da3f`, pushed, and opened as PR #3: https://github.com/SoSereysokbotra/java-microservice/pull/3.
+- GitHub checks passed for Maven verification, coverage, Checkstyle, SpotBugs, contracts, Gitleaks, path selection, and changed-file whitespace.
+- The reference image scan failed as configured. Trivy reported 16 high OS-package findings and 11 high + 7 critical Java-library findings. Two critical Spring Framework advisories affect the spec-pinned Boot 3.5.x dependency line; the public upstream fixed release is Spring Framework 7.0.9 / Boot 4.2. This creates ISS-012 and Q-37. The scanner was not weakened; PR #3 must remain unmerged until a dependency policy is approved and the checks pass.
+- Dependency Review initially failed because the repository dependency graph was disabled. Enabled dependency graph and vulnerability alerts with the GitHub repository API, then requested a rerun of failed jobs. Verify that rerun's result before reporting the PR status.
+- Updated `ISSUES.md`, `open-questions.md`, `PROGRESS.md`, `PHASE-P0.md`, infrastructure/quality-gate docs, and this handoff. T14 remains in progress at 76%; its task checkbox is intentionally open.
+- Dependency Review rerun passed after enabling the repository dependency graph and vulnerability alerts. The only failing job on PR #3 is the reference-image Trivy scan; PR #3 remains blocked by ISS-012 / Q-37.
