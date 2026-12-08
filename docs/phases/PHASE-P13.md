@@ -1,0 +1,132 @@
+# Phase P13 — Gateway Rewrites, Contract Suite and Cutover Rehearsal
+
+> **Status:** BLOCKED (P12) · **Milestone:** M5 · **Gate:** G6 · **Depends on:** P12 (and all previous) · **Effort:** ~7 person-weeks
+> **Spec:** §7.1, §10.9, §10.12, §20.15, §22.1 (P13), §22.4, §23.7
+> **Services:** `api-gateway` (final routing), all services (contract verification)
+
+---
+
+## 1. Objective
+
+Make the switch boring. Every prefix has an explicit route, every route has a test, every endpoint has a contract, and a full cutover has been rehearsed and rolled back at least once in staging. After this phase the legacy application can be retired without discovery work.
+
+---
+
+## 2. Scope
+
+### 2.1 Route finalisation
+Implement the complete rewrite table of spec §20.15 with **longest-prefix-first** matching, and cover every ambiguous family with a test:
+
+| Family | Split across |
+|---|---|
+| `/api/sellers/**` | store (stores, my-stores, profile, apply), order (`orders`, `customers`), review (`reviews`), pos (`pos/**`), promotion (`promotions`), support (`support-cases`), payout (`finance`), analytics (`analytics`), notification (`notifications`) |
+| `/api/admin/**` | admin (reads, settings, overview) delegating to auth/catalog/store/order/payout/analytics for commands |
+| `/auth/**` and `/api/auth/**` | auth (both prefixes, same handlers) |
+| `/api/v1/**` | aliases for every legacy path |
+| `/internal/**` | rejected at the edge; reachable only service-to-service |
+
+### 2.2 Contract and compatibility suite
+- OpenAPI export for all 19 services, committed, diff-clean.
+- Legacy-shape golden fixtures for every §19.6 response.
+- Consumer-driven contract tests (Pact or equivalent) for the pairs in Q-01's decision.
+- AsyncAPI schema validation for every event (producer + consumer).
+- A **legacy URL parity report**: every path in §20 answered by the new stack with the documented method/status/shape.
+
+### 2.3 Cutover rehearsal
+Shadow → canary 5% → 25% → 50% → 100% → rollback, executed end-to-end in staging per prefix family, with evidence.
+
+### 2.4 Decommission readiness
+Legacy freeze procedure, final delta sync, Mongo archive, key rotation, removal of the token bridge, deletion of dead code — written, and executed once in staging.
+
+---
+
+## 3. Tasks
+
+| ID | Task |
+|---|---|
+| P13-T1 | Finalise gateway route table; one test per route asserting the target service |
+| P13-T2 | Sub-path rewrite tests for every ambiguous family in §2.1 |
+| P13-T3 | Reject `/internal/**` externally; verify trusted-header injection only from the gateway |
+| P13-T4 | CORS allowlist per environment; request-size limits (JSON 6 MB compatibility, multipart 25 MB) |
+| P13-T5 | Retry policy: idempotent GETs only; circuit breakers per route with fallbacks |
+| P13-T6 | OpenAPI aggregation + non-production gating of docs |
+| P13-T7 | Full contract suite in CI: OpenAPI diff, golden fixtures, Pact verification, AsyncAPI |
+| P13-T8 | Legacy URL parity report generated and attached to the phase |
+| P13-T9 | Shadow-read harness for every remaining read family; mismatch report |
+| P13-T10 | Canary + rollback rehearsal per prefix; timings recorded |
+| P13-T11 | Deprecation headers on legacy routes (`Deprecation`, `Sunset`) per C-11 |
+| P13-T12 | Decommission runbook written and executed in staging |
+| P13-T13 | Token bridge removal plan (execute only after legacy traffic is zero) |
+| P13-T14 | Performance validation: k6 smoke + load against the full stack; p95 and payload budgets asserted |
+| P13-T15 | Final documentation pass: every doc reflects the shipped system |
+
+---
+
+## 4. Dependencies and prerequisites
+
+All prior gates green. Staging with production-parity configuration and anonymised data. Monitoring capable of showing canary error rate and latency per prefix.
+
+---
+
+## 5. Testing requirements
+
+| Test | Asserts |
+|---|---|
+| Route map test | every §20 path resolves to the documented service; no path falls through to legacy unintentionally |
+| Ambiguous-path tests | `my-stores/{id}/orders` → order; `/pos/**` → pos; `reviews` → review; `finance` → payout; `analytics` → analytics |
+| `/internal/**` rejection | external request → `404`; service-to-service request succeeds with identity |
+| Golden fixture suite | every §19.6 shape matches field for field, including `token`+`accessToken`, product `image:null`/`hasImage`, array-shaped `promotions/active` |
+| Parity report | every legacy endpoint answered by the new stack with the documented status |
+| Shadow-read diff | < 0.1% mismatch per read family, all diffs explained |
+| Canary + rollback | error rate and latency thresholds trigger rollback automatically |
+| k6 load | p95 within SLOs at 200 VU; payload < 250 KB; no cascading failure at stress |
+| Contract-suite green | OpenAPI diff, Pact, AsyncAPI all pass in CI |
+
+No new §22.2 IDs are introduced; P13 asserts **all** of them plus the routing/parity evidence.
+
+---
+
+## 6. Exit gate (G6)
+
+- [ ] Route map tests + ambiguous-path tests green.
+- [ ] `/internal/**` unreachable externally.
+- [ ] Full contract suite green; OpenAPI diff clean; AsyncAPI validation green.
+- [ ] Legacy URL parity report: zero unexplained differences.
+- [ ] Shadow-diff per read family < 0.1%, diffs explained.
+- [ ] Canary and rollback rehearsed with recorded timings; automatic rollback proven.
+- [ ] Performance smoke + load within SLOs; payload budget asserted.
+- [ ] Decommission runbook executed in staging (archive + restore verified).
+- [ ] Legacy traffic zero for 14 consecutive days (or the remaining prefixes and their plan recorded).
+- [ ] Every document in this set reflects the shipped system.
+- [ ] Final completion report appended; `PROGRESS.md` shows the project state truthfully.
+
+---
+
+## 7. Risks and watch items
+
+| Risk | Watch for | Response |
+|---|---|---|
+| Ambiguous routing discovered at cutover | a sub-path served by the wrong service | route test per family, written before cutover |
+| Client breakage only visible in production | Angular interceptor failing on a shape change | golden fixtures + shadow diff |
+| Rollback untested | panic during an incident | rehearsal is a gate item |
+| Parity report ignored | unexplained differences shipped | zero-unexplained rule |
+| Decommission before quiet period | data loss window | 14-day traffic rule |
+| Performance regression under real routing | gateway overhead | k6 against the full stack, not service-by-service |
+
+---
+
+## 8. Documentation to update
+
+`API_CONTRACT_STRATEGY.md` (final route table, deprecation ledger), `SYSTEM_ARCHITECTURE.md` (shipped topology), `INFRASTRUCTURE_AND_DEPLOYMENT.md` (production runbook), `OBSERVABILITY_AND_SLO.md` (final dashboards/alerts), `agent/PROGRESS.md`, `agent/LESSONS_LEARNED.md`.
+
+---
+
+## 9. Completion report
+
+Append the `AGENTS.md` §9 template for the gateway work, plus:
+- the legacy URL parity summary (paths covered / differences),
+- shadow-diff numbers per family,
+- canary and rollback timings,
+- k6 results against SLOs,
+- the decommission rehearsal outcome,
+- an explicit statement of anything still on legacy, with the reason and the owning question id.

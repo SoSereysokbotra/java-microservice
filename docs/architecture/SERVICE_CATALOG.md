@@ -1,0 +1,360 @@
+# Service Catalog
+
+> **Status:** ACTIVE · **Owner:** Architecture · **Last reviewed:** P0 planning
+> **Source:** spec §3.3, §5, §20.15, §22.1 · Normative on conflict: spec §19–§23
+> **Rule:** this table is the authority on *who owns what*. If code contradicts it, the code is wrong until an ADR says otherwise.
+
+---
+
+## 1. How to use this document
+
+Find your service row, read its section. Each section states responsibility, owned tables, endpoints, internal contracts, events, invariants and the delivering phase. A service must not implement an endpoint owned by another service — the gateway routes by prefix, so a wrong implementation is invisible until cutover and then becomes a routing bug.
+
+---
+
+## 2. Master table
+
+| # | Service | Bounded context | Owns (tables) | Public prefix | Phase |
+|---:|---|---|---|---|---|
+| 1 | `api-gateway` | Edge | — (route config, Redis keys) | all | P0 |
+| 2 | `discovery-server` | Platform | — | — | P0 |
+| 3 | `config-server` | Platform | — | — | P0 |
+| 4 | `auth-service` | Identity & access | `users`, `refresh_tokens`, `password_reset_tokens`, `email_verification_codes`, `oauth_accounts`, `user_addresses`, `wishlist_items` | `/auth`, `/api/auth`, `/api/addresses`, `/api/wishlist` | P1 |
+| 5 | `catalog-service` | Catalog & inventory | `products`, `product_images`, `product_variants`, `categories`, `inventory_reservations`* | `/api/products`, `/api/categories`, `/api/admin/products`, `/api/admin/categories` | P2 read · P7 write |
+| 6 | `store-service` | Seller & storefront | `stores`, `seller_applications`, `store_categories`, `store_subcategories`, `store_collections`, `store_collection_products`, `warehouses`, `store_settings`, `store_hours` (`store_followers`▲ — not created in v1, Q-07) | `/api/sellers/stores`, `/api/sellers/my-stores`, `/api/sellers/apply`, `/api/store-categories`, `/api/store-collections`, `/api/warehouses` | P3 read · P7 write |
+| 7 | `cart-service` | Cart | `carts`, `cart_items` | `/api/cart` | P4 |
+| 8 | `order-service` | Ordering | `orders`, `order_items`, `delivery_info`, `order_status_history`, `order_sagas`*, `processed_events` | `/api/orders`, `/api/sellers/my-stores/*/orders`, `/api/sellers/my-stores/*/customers`, `/api/admin/orders` | P5 |
+| 9 | `payment-service` | Payments & billing | `payment_intents`, `payment_attempts`, `payway_transactions`, `refunds`, `subscription_payments`, `plan_prices`, `pos_khqr_transactions` | `/api/payments`, `/api/subscriptions` | P6 |
+| 10 | `media-service` | Media | `media_assets`, `media_variants`, `upload_sessions` | `/api/media` | P7 |
+| 11 | `review-service` | Reviews | `reviews`, `review_images`, `review_replies`▲, `review_flags`▲ | `/api/reviews`, `/api/products/*/reviews`, `/api/sellers/my-stores/*/reviews` | P8 |
+| 12 | `payout-service` | Settlement | `payout_accounts`, `platform_settings`, `payable_ledger`, `seller_payouts`, `payout_lines` | `/api/payouts` | P9 |
+| 13 | `promotion-service` | Advertising & discounts | `promotion_campaigns`, `promotion_slides`, `discounts` | `/api/promotions`, `/api/sellers/my-stores/*/promotions` | P10 |
+| 14 | `pos-service` | In-store POS | `pos_registers`, `pos_shifts`, `pos_cash_movements`, `pos_orders`, `pos_order_lines`, `pos_refunds`, `pos_refund_lines` | `/api/sellers/my-stores/*/pos` | P11 |
+| 15 | `support-service` | Support & disputes | `support_cases`, `support_messages`, `disputes`▲, `dispute_notes`▲ | `/api/sellers/my-stores/*/support-cases`, `/api/support-cases`, `/api/admin/support-cases` | P12 |
+| 16 | `notification-service` | Notifications | `notifications`, `email_templates`, `email_logs`, `notification_preferences`▲ | `/api/notifications` | P1 templates · P12 in-app |
+| 17 | `analytics-service` | Reporting read models | `fact_sales`, `fact_payments`▲, `fact_users`▲, `dim_store`, `dim_product`, `daily_rollups`, `report_jobs` | `/api/seller/dashboard`, `/api/sellers/my-stores/*/analytics`, `/api/admin/analytics`, `/api/admin/reports` | P12 |
+| 18 | `admin-service` | Back-office BFF + audit | `admin_audit_log`, `admin_read_models`▲, `platform_content`▲ | `/api/admin/*` | P12 |
+| 19 | `share-service` | Public previews | — (read-only) | `/api/share` | P12 |
+
+`*` optional in v1 (spec §21.9). `▲` guided in the spec — confirm exact columns in the phase before writing DDL.
+Every service also owns `outbox_events`, `idempotency_keys` (where it accepts keys) and `processed_events` (where it consumes) — spec §21.2.
+
+---
+
+## 3. Service specifications
+
+### 3.1 `api-gateway` — edge
+
+**Responsibility:** single public entry; routing and rewriting; CORS; Redis rate limits; JWT pre-validation and trusted-header injection; correlation id; request size limits; aggregated OpenAPI (non-production).
+
+**Must:** route by longest prefix with the explicit sub-path rewrites of spec §20.15 (`/api/sellers/my-stores/{id}/orders|customers|reviews|pos|support-cases|finance|analytics` go to their owning service, not `store-service`); reject `/internal/**`; retry only idempotent GETs; degrade non-critical reads through per-route circuit breakers; strip client-supplied `X-User-*` headers before injecting its own.
+
+**Must not:** contain business logic, touch a database, or cache money/stock.
+
+**Phase:** P0 skeleton, P13 final rewrite table + contract tests.
+
+---
+
+### 3.2 `auth-service` — identity and access
+
+**Responsibility:** registration (buyer/seller), login with `expectedRole`, refresh rotation with reuse detection, logout, email verification, password reset/change, `/me`, profile, address book, wishlist, Google/Telegram OAuth, admin user status.
+
+**Registration split (Q-26):** `POST /auth/register-seller` creates the `SELLER` user and starts the session in auth-service, then emits `user.registered.v1` with a seller intent. `store-service` consumes it and creates the draft store from P3 onward. auth-service never writes store rows (A-5); in P1 the response carries the store intent, and `AUTH-12`'s store assertion is re-verified once store-service exists.
+
+**Owns:** `users`, `refresh_tokens`, `password_reset_tokens`, `email_verification_codes`, `oauth_accounts`, `user_addresses`, `wishlist_items`.
+
+**Endpoints:** spec §20.1 (15, on both `/auth` and `/api/auth`), §20.16 (profile PATCH, addresses, wishlist), §20.13 (`GET /api/admin/users`, `PATCH /api/admin/users/{id}/status`).
+**Internal:** `GET /internal/users/{id}`, `POST /internal/users/batch`.
+
+**Publishes:** `user.registered.v1`, `user.verified.v1`, `user.password.changed.v1`, `user.suspended.v1`, `user.profile.updated.v1`. **Consumes:** none required.
+
+**Invariants:** BR-50…BR-56 — email normalised/unique, password policy, lockout 5/15, `token_version` bump on password change/reset/suspension, hashed 6-digit codes (10 min, 5 attempts), single-use reset tokens, 404 for foreign resources.
+
+**Phase:** P1.
+
+---
+
+### 3.3 `catalog-service` — catalog and inventory
+
+**Responsibility:** products, images metadata, variants, marketplace taxonomy, search/filter/sort, seller product CRUD, stock reserve/release, admin product moderation and category management.
+
+**Owns:** `products`, `product_images`, `product_variants`, `categories`, optional `inventory_reservations`.
+
+**Endpoints:** spec §20.2 (list, mine, detail, image, create, patch, delete, categories, sellers directory), §20.16 admin categories.
+**Internal:** `POST /internal/products/batch`, `POST /internal/stock/reserve`, `POST /internal/stock/release`, `GET /internal/products/{id}`.
+
+**Publishes:** `product.created.v1`, `product.updated.v1`, `product.archived.v1`, `stock.decremented.v1`, `stock.restored.v1`.
+**Consumes:** `review.aggregate.updated.v1`, `store.updated.v1`, `media.ready.v1`.
+
+**Invariants:** BR-08…BR-12 (single conditional stock update), BR-38…BR-45 (paging caps 12/60, closed sort whitelist, escaped regex search, slug rules, server-derived seller fields), BR-57 (archive blocked by open orders).
+
+**Watch:** CAT-4 (search input treated literally) and CAT-10 (no base64, `image` is URL or null) are the two most common failures.
+
+**Phase:** P2 read, P7 write + stock + media integration.
+
+---
+
+### 3.4 `store-service` — seller and storefront
+
+**Responsibility:** seller applications, stores, storefront profile and appearance, store categories/subcategories, collections, warehouses, store hours, public directory, plan display (not payment).
+
+**Owns:** `stores`, `seller_applications`, `store_categories`, `store_subcategories`, `store_collections`, `store_collection_products`, `warehouses`, `store_settings`, `store_hours`, `store_followers`.
+
+**Endpoints:** spec §20.7 (directory, detail, my-stores, create, profile, apply/queue), §20.8 (categories, collections, warehouses).
+**Internal:** `GET /internal/stores/{id}`, `GET /internal/stores/by-owner/{userId}`.
+
+**Publishes:** `store.created.v1`, `store.updated.v1`, `store.approved.v1`, `store.rejected.v1`.
+**Consumes:** `user.registered.v1` (seller intent → create the draft store; this is how `POST /auth/register-seller` produces a store without auth-service writing store data — Q-26), `subscription.paid.v1`, `review.aggregate.updated.v1`.
+
+**Invariants:** one store per user; slug collision suffixing; `effectivePlan` computed at read time (BR-31); ownership → 404; creating a store never grants a paid plan (`subscriptionPlan` persisted `STARTER`, requested plan echoed as `pendingPlan`); exactly one default warehouse (partial unique index).
+
+**Phase:** P3 read, P7 write.
+
+---
+
+### 3.5 `cart-service` — cart
+
+**Responsibility:** one server cart per user, add/update/remove/clear, totals computed server-side on every read.
+
+**Owns:** `carts`, `cart_items` — **no price column** (BR-02).
+
+**Endpoints:** spec §20.3 (5). **Internal:** `GET /internal/carts/{userId}`, `DELETE /internal/carts/{userId}` (idempotent).
+
+**Publishes:** none required. **Consumes:** `product.updated.v1` (stale line invalidation).
+
+**Invariants:** BR-02…BR-04, BR-13 — price always from catalog, deleted products silently dropped, stock validated on the merged quantity, flat delivery fee 3.50 / free ≥ 50.
+
+**Phase:** P4.
+
+---
+
+### 3.6 `order-service` — ordering
+
+**Responsibility:** order aggregate, checkout orchestration, lifecycle state machine, buyer/seller/admin views, customer aggregation, delivery snapshot, status history, stock compensation.
+
+**Owns:** `orders`, `order_items`, `delivery_info`, `order_status_history`, `order_sagas` (optional), `processed_events`.
+
+**Endpoints:** spec §20.4 (5), §20.7 seller orders/customers, §20.13 admin orders.
+**Internal:** `GET /internal/orders/{id}`, `POST /internal/orders/{id}/mark-paid`, `POST /internal/orders/{id}/refund`, `GET /internal/orders/open-for-product/{productId}`.
+
+**Publishes:** `order.placed.v1`, `order.status.changed.v1`, `order.cancelled.v1`, `order.delivered.v1`.
+**Consumes:** `payment.succeeded.v1`, `payment.failed.v1`, `payment.refunded.v1`.
+
+**Invariants:** BR-05…BR-18, BR-57; state machine §19.4; totals recomputed from the database (BR-05 rejects client totals); order number `KC-YYMMDD-XXXXXX` (BR-07); cross-tenant read → 404 (BR-17); cancel restores stock exactly once (BR-11).
+
+**Risk:** highest-risk service. Its saga and compensation matrix live in [`EVENT_AND_SAGA_DESIGN.md`](EVENT_AND_SAGA_DESIGN.md) §6.
+
+**Phase:** P5.
+
+---
+
+### 3.7 `payment-service` — payments and billing
+
+**Responsibility:** ABA PayWay (KHQR) integration, intents/attempts, status polling, webhook, settlement, refunds, subscription payments, plan catalogue, POS KHQR.
+
+**Owns:** `payment_intents`, `payment_attempts`, `payway_transactions`, `refunds`, `subscription_payments`, `plan_prices`, `pos_khqr_transactions`.
+
+**Endpoints:** spec §20.5 (8), §20.16 `GET /api/subscriptions/plans`, §20.13 subscription-payments admin view.
+**Internal:** `POST /internal/payments`.
+
+**Publishes:** `payment.succeeded.v1`, `payment.failed.v1`, `payment.refunded.v1`, `subscription.paid.v1`.
+**Consumes:** `order.placed.v1`, `order.cancelled.v1`, `slide.approved.v1`.
+
+**Invariants:** BR-29…BR-33 (server-side prices, read-time entitlement, renewal from `max(now, expiresAt)`), spec §19.7 (KHQR-only, exact hash field order, `tran_id` ≤ 20 chars, USD only, 30-minute lifetime, settle **only** from `check-transaction-2`, idempotent by `tran_id`).
+
+**Hard rule:** the webhook is a trigger, never a settlement, and always answers `200`.
+
+**Phase:** P6.
+
+---
+
+### 3.8 `media-service` — media
+
+**Responsibility:** presigned uploads, validation, variant generation (`thumb`, `card`, `full`), CDN URLs, guarded deletion, legacy data-URI import during migration.
+
+**Owns:** `media_assets`, `media_variants`, `upload_sessions`.
+
+**Endpoints:** spec §20.16 (presign, complete, get, delete).
+**Internal:** `GET /internal/media/{id}`, `POST /internal/media/from-data-uri` (migration only).
+
+**Publishes:** `media.ready.v1`. **Consumes:** none.
+
+**Invariants:** images ≤ 5 MB, JPEG/PNG/WebP only, SVG rejected, EXIF stripped, max width 640 / thumb 220 / quality ~70; a product may reference a media id only when `status = READY`; no base64 is ever stored or returned.
+
+**Phase:** P7.
+
+---
+
+### 3.9 `review-service` — reviews
+
+**Responsibility:** verified-purchase reviews, product review lists with rating breakdown, seller replies and flags, moderation, aggregate recomputation.
+
+**Owns:** `reviews`, `review_images`. The `review_replies` and `review_flags` tables are **not created in v1**; a single `seller_response` column carries the seller reply and `is_flagged` carries the flag (Q-06).
+
+**Endpoints:** spec §20.6 (create, product list, seller list, reply, flag).
+
+**Publishes:** `review.created.v1`, `review.replied.v1`, `review.flagged.v1`, `review.aggregate.updated.v1`. **Consumes:** `order.delivered.v1`.
+
+**Invariants:** BR-34…BR-37 — eligibility (owned order, delivered, product present), unique `(buyer_id, order_id, product_id)`, `verifiedPurchase` server-derived, aggregates recomputed from approved reviews rounded to 1 decimal, public lists expose approved only plus `ratingBreakdown`.
+
+**Phase:** P8.
+
+---
+
+### 3.10 `payout-service` — settlement
+
+**Responsibility:** payout accounts, commission settings, payable ledger, payout create/approve/mark-paid/cancel, balances, run-due batch.
+
+**Owns:** `payout_accounts`, `platform_settings`, `payable_ledger`, `seller_payouts`, `payout_lines`.
+
+**Endpoints:** spec §20.12 (13), seller finance view.
+
+**Publishes:** `payout.created.v1`, `payout.paid.v1`, `payout.cancelled.v1`.
+**Consumes:** `order.delivered.v1` (accrual), `payment.refunded.v1` (reversal).
+
+**Invariants:** BR-19…BR-28 — signed net (COD is negative), hold window (`delivered_at + holdDays`), POS excluded, no order in two active payouts (partial unique index on `payout_lines(order_id) WHERE status='ACTIVE'`), cancel releases lines, commission snapshot per line, masked account numbers.
+
+**Phase:** P9.
+
+---
+
+### 3.11 `promotion-service` — advertising and discounts
+
+**Responsibility:** homepage campaigns, hero/brand-ad slides, seller slide applications, admin review/reorder/status, slide payment settlement, seller discount codes.
+
+**Owns:** `promotion_campaigns`, `promotion_slides`, `discounts`.
+
+**Endpoints:** spec §20.9 (17 endpoints incl. seller discounts).
+
+**Publishes:** `slide.submitted.v1`, `slide.approved.v1`, `slide.rejected.v1`. **Consumes:** `payment.succeeded.v1`.
+
+**Invariants:** BR-46…BR-49 — pricing formula, live-selection rule, approved/rejected slides not editable, `HERO` has no fallback while `BRAND_ADS` falls back to curated defaults, `targetUrl` must be a same-site path.
+
+**Trap:** legacy `isPaid` means *no payment required*, not *has been paid* — do not invert it (BR-47).
+
+**Phase:** P10.
+
+---
+
+### 3.12 `pos-service` — in-store POS
+
+**Responsibility:** registers, shifts, cash drawer movements, POS sales, refunds, voids, shift reports, KHQR generation and polling.
+
+**Owns:** `pos_registers`, `pos_shifts`, `pos_cash_movements`, `pos_orders`, `pos_order_lines`, `pos_refunds`, `pos_refund_lines`.
+
+**Endpoints:** spec §20.10 (17 endpoints, all store-scoped).
+
+**Publishes:** `pos.sale.completed.v1`, `pos.refund.completed.v1`, `pos.shift.closed.v1`. **Consumes:** none required.
+
+**Invariants:** one open shift per register (partial unique index), `expectedCash = startingCash + cashSales + cashIn − cashOut − refundsTotal`, void restores stock, refund unique per order, POS sales numbered `KC-POS-…` and **excluded from marketplace settlement** (BR-22), online-only (D15).
+
+**Phase:** P11.
+
+---
+
+### 3.13 `support-service` — support and disputes
+
+**Responsibility:** seller/buyer cases, threaded messages, admin queue, status machine, dispute workflow with optional refund linkage.
+
+**Owns:** `support_cases`, `support_messages`, `disputes`, `dispute_notes`.
+
+**Endpoints:** spec §20.11 (3 seller paths) plus the new buyer/admin endpoints (feature 67).
+
+**Publishes:** `support.case.opened.v1`, `support.message.added.v1`, `support.case.resolved.v1`.
+
+**Invariants:** case-number generation, `OPEN → IN_PROGRESS → WAITING_FOR_SELLER → RESOLVED/CLOSED` (reverse from `CLOSED` rejected), replies append with author role, foreign case → 404, a resolution may trigger a refund **through a saga**, never a direct write.
+
+**Phase:** P12.
+
+---
+
+### 3.14 `notification-service` — notifications
+
+**Responsibility:** transactional email (Thymeleaf, 14 template codes, spec §21.7), in-app notifications, SSE stream, delivery logs, preference handling.
+
+**Owns:** `notifications`, `email_templates`, `email_logs`, `notification_preferences`.
+
+**Endpoints:** spec §20.16 (list, read, read-all, SSE stream).
+**Internal:** `POST /internal/emails`, `POST /internal/notifications`.
+
+**Publishes:** `notification.created.v1`. **Consumes:** `email.requested.v1` and most domain events.
+
+**Invariants:** idempotent by `(eventId, templateCode)`; critical transactional email bypasses marketing preferences; failures retry then DLQ; the producing transaction is never blocked.
+
+**Phase:** P1 (verification/reset templates), P12 (in-app + remaining templates).
+
+---
+
+### 3.15 `analytics-service` — reporting
+
+**Responsibility:** event-fed facts, seller analytics, admin reports, daily rollups, async export jobs.
+
+**Owns:** `fact_sales`, `fact_payments`, `fact_users`, `dim_store`, `dim_product`, `daily_rollups`, `report_jobs`.
+
+**Endpoints:** `GET /api/seller/dashboard`, `GET /api/sellers/my-stores/{storeId}/analytics`, `GET /api/admin/analytics`, `GET|POST /api/admin/reports`, `GET /api/admin/reports/{jobId}`.
+
+**Consumes:** `order.*`, `payment.*`, `review.*`, `product.*`, `user.*`. **Publishes:** `report.generated.v1` (optional).
+
+**Invariants:** `fact_sales` append-only and idempotent on `order_line_id`; status changes update the row, never insert; rollups rebuilt for the affected day; exports are async jobs with signed URLs; a seller query only ever returns that store's data.
+
+**Phase:** P12.
+
+---
+
+### 3.16 `admin-service` — back office BFF
+
+**Responsibility:** dashboards, cross-domain read models, settings not owned by a domain service, admin command fan-out, audit log.
+
+**Owns:** `admin_audit_log`, `admin_read_models`, `platform_content`.
+
+**Endpoints:** spec §20.13 (overview, sellers, settings, reports) delegating to owning services for mutations.
+
+**Publishes:** `admin.action.performed.v1` (optional). **Consumes:** all domain events (read models only).
+
+**Invariants:** admin actions are **commands to the owning service** — no direct writes to another schema; every action writes an audit row in the same transaction as the command; dashboards degrade gracefully with `degraded: []`.
+
+**Phase:** P12.
+
+---
+
+### 3.17 `share-service` — public previews
+
+**Responsibility:** server-rendered Open Graph pages for products and stores.
+
+**Endpoints:** `GET /api/share/product/{id}`, `GET /api/share/store/{idOrSlug}`.
+
+**Invariants:** `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`, `Cache-Control: public, max-age=300`; missing/archived/not-ready returns a generic 404 page that reveals nothing; HTML stays out of catalog/store.
+
+**Phase:** P12.
+
+---
+
+### 3.18 `discovery-server`, `config-server` — platform
+
+**Discovery:** Eureka for Compose/VM deployments; Kubernetes DNS replaces it on K8s without code change.
+**Config:** Spring Cloud Config with a Git backend for shared, non-secret configuration; secrets stay in the secret manager and arrive as environment variables.
+
+**Phase:** P0.
+
+---
+
+## 4. Boundary decisions worth restating
+
+| Question | Answer | Why |
+|---|---|---|
+| Why is `store` separate from `catalog`? | Storefront profile, onboarding, categories and warehouses change at a different rate than listings and search | `Product.store_id` is a cross-service reference, not a foreign key |
+| Why is `cart` its own service? | High-write, user-scoped, disposable | It calls catalog for price/stock but never owns product data |
+| Why is `pos` separate from `order`? | Registers, shifts, cash drawers and reporting are a different operational domain | POS orders still flow through order/catalog for stock, but are excluded from settlement |
+| Why is `admin` a BFF and not a source of truth? | It must never become a second writer of domain data | It issues commands to owning services and keeps read models plus the audit log |
+| Why is `share` not inside catalog? | HTML rendering must not be coupled to a domain API | It reads summaries and owns no data |
+| Why isn't `Discount` merged into `Promotion`? | Discounts are checkout price rules; promotions are homepage advertising | They have different lifecycles and different owners (spec §2.4 note) |
+
+---
+
+## 5. Adding or splitting a service
+
+A new service requires: an ADR, an entry in this catalog, a `DATA_MODEL.md` section, an event-catalog update, a phase amendment, and a gateway route with a contract test. Splitting an existing service requires the same plus a data-migration plan and a dual-run period. Neither is a refactoring task — both are architecture changes and are out of scope for any current phase.
+
+---
+
+*Confirmed against spec §3.3 and §22.1. Discrepancy report: [`../agent/ISSUES.md`](../agent/ISSUES.md).*

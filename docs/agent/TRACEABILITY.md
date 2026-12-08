@@ -1,0 +1,160 @@
+# Traceability Matrix — Feature → Service → Phase → Test
+
+> **Status:** ACTIVE (rows pending verification) · **Owner:** QA + Engineering · **Last reviewed:** P0 planning audit
+> **Source:** spec §9 (81 features), §20 (endpoints), §19.3 (BRs), §22.2 (acceptance tests)
+> **Rule:** a feature is complete only when its row is marked `DONE` with evidence (`DEFINITION_OF_DONE.md` L5). Until then the row is the project's promise, not a claim.
+
+---
+
+## 1. How to use this file
+
+- The **Owner** column is the service that answers for the feature; a feature that needs composition (a BFF or two services) lists both, with the owning service first.
+- **Phase** is the phase whose gate must show the feature working.
+- **Acceptance** lists the §22.2 ids that prove it. `—` means the proof is a route/E2E assertion, not a numbered acceptance test.
+- **Status** starts `NOT STARTED`. Only the agent that closed the phase may set `DONE`, and only with the command and result recorded in that phase's file.
+
+Legend: `NOT STARTED` · `IN PROGRESS` · `DONE` · `WEB ONLY` (Angular, no backend change) · `DEFERRED` (with a `TECH_DEBT.md` id).
+
+---
+
+## 2. Authentication — 14 features → P1
+
+| # | Feature | Owner | Phase | Acceptance | Status |
+|---:|---|---|---|---|---|
+| 1 | Buyer Registration | auth | P1 | AUTH-1, AUTH-2, AUTH-3 | NOT STARTED |
+| 2 | Buyer Login | auth | P1 | AUTH-4, AUTH-5, AUTH-6 | NOT STARTED |
+| 3 | Buyer Logout | auth | P1 | AUTH-7 (family revoke) | NOT STARTED |
+| 4 | Buyer Forgot Password | auth + notification | P1 | AUTH-11 | NOT STARTED |
+| 5 | Buyer Reset Password | auth | P1 | AUTH-9, AUTH-11 | NOT STARTED |
+| 6 | Seller Registration | auth → store | P1 (role/session) · P3 (store row) | AUTH-12 | NOT STARTED |
+| 7 | Seller Login | auth | P1 | AUTH-6 | NOT STARTED |
+| 8 | Seller Logout | auth | P1 | AUTH-7 | NOT STARTED |
+| 9 | Seller Forgot Password | auth + notification | P1 | AUTH-11 | NOT STARTED |
+| 10 | Seller Reset Password | auth | P1 | AUTH-9 | NOT STARTED |
+| 11 | Admin Login | auth | P1 | AUTH-6, ADMIN-6 | NOT STARTED |
+| 12 | Email Verification | auth + notification | P1 | AUTH-1, AUTH-10 | NOT STARTED |
+| 13 | Session and Token Management | auth | P1 | AUTH-7, AUTH-8, SEC-3 | NOT STARTED |
+| 14 | Role Based Access Control | gateway + all | P1 | SEC-4, ADMIN-6 | NOT STARTED |
+
+---
+
+## 3. Buyer website — 24 features (15–38)
+
+| # | Feature | Owner | Phase | Acceptance | Status |
+|---:|---|---|---|---|---|
+| 15 | Buyer Homepage | catalog + promotion + store (BFF compose) | P2 | CAT-1, PROMO-7 | NOT STARTED |
+| 16 | Product Listing Page | catalog | P2 | CAT-1, CAT-2, CAT-10 | NOT STARTED |
+| 17 | Product Search | catalog | P2 | CAT-3, CAT-4, SEC-1 | NOT STARTED |
+| 18 | Product Filtering | catalog | P2 | CAT-7 | NOT STARTED |
+| 19 | Product Sorting | catalog | P2 | CAT-5, CAT-6 | NOT STARTED |
+| 20 | Category Browsing | catalog | P2 | — | NOT STARTED |
+| 21 | Store Directory | store | P3 | STORE-1, STORE-2 | NOT STARTED |
+| 22 | Store Detail Page | store + catalog | P3 | STORE-2 | NOT STARTED |
+| 23 | Product Detail Page | catalog (+ review, store) | P2 | CAT-8, CAT-9 | NOT STARTED |
+| 24 | Wishlist Management | auth | P1 | — (ownership 404 test) | NOT STARTED |
+| 25 | Add to Cart | cart + catalog | P4 | CART-2, CART-5 | NOT STARTED |
+| 26 | Cart Management | cart | P4 | CART-4, CART-8 | NOT STARTED |
+| 27 | Cart Summary Calculation | cart | P4 | CART-1, CART-2, CART-3, CART-7 | NOT STARTED |
+| 28 | Checkout Shipping Details | order | P5 | ORD-1, ORD-3 | NOT STARTED |
+| 29 | Checkout Payment Method | payment | P6 | PAY-1, PAY-2 | NOT STARTED |
+| 30 | Place Order | order | P5 | ORD-1, ORD-2, ORD-4, ORD-13 | NOT STARTED |
+| 31 | Order Confirmation Page | order | P5 | ORD-1 | NOT STARTED |
+| 32 | My Orders | order | P5 | ORD-14 | NOT STARTED |
+| 33 | Buyer Order Detail | order | P5 | ORD-11 | NOT STARTED |
+| 34 | Order Cancellation | order | P5 | ORD-8, ORD-9, ORD-10 | NOT STARTED |
+| 35 | Submit Product Review | review | P8 | REV-1, REV-2, REV-3, REV-4, REV-5, REV-6, REV-7 | NOT STARTED |
+| 36 | Buyer Profile Management | auth (+ media) | P1 | — (unknown-field + ownership tests) | NOT STARTED |
+| 37 | Buyer Address Book | auth | P1 | — (max 20, one default, 404) | NOT STARTED |
+| 38 | Buyer Change Password | auth | P1 | AUTH-9 | NOT STARTED |
+
+---
+
+## 4. Seller system — 20 features (39–58)
+
+| # | Feature | Owner | Phase | Acceptance | Status |
+|---:|---|---|---|---|---|
+| 39 | Become a Seller Landing Page | web only | — | — | WEB ONLY |
+| 40 | Seller Onboarding Basic Information | store | P7 | STORE-3, STORE-8 | NOT STARTED |
+| 41 | Subscription Plan Selection | payment | P6 | PAY-7, PAY-9 | NOT STARTED |
+| 42 | Seller Subscription Payment | payment | P6 | PAY-8, PAY-10 | NOT STARTED |
+| 43 | Seller Dashboard Overview | analytics + order + payout + catalog | P12 | ANA-4 | NOT STARTED |
+| 44 | View Products | catalog | P7 | — (seller scoping) | NOT STARTED |
+| 45 | Add Product | catalog + media | P7 | STORE-5 | NOT STARTED |
+| 46 | Edit Product | catalog | P7 | STORE-6 | NOT STARTED |
+| 47 | Delete Product | catalog (+ order query) | P7 | STORE-7 | NOT STARTED |
+| 48 | Stock Management | catalog | P7 | ORD-4, ORD-9 | NOT STARTED |
+| 49 | View Store Orders | order | P5 | ORD-12 | NOT STARTED |
+| 50 | Seller Order Detail | order | P5 | ORD-12 | NOT STARTED |
+| 51 | Update Order Status | order | P5 | ORD-7, ORD-8 | NOT STARTED |
+| 52 | Store Profile Management | store | P7 | STORE-8 | NOT STARTED |
+| 53 | Store Information Settings | store | P7 | STORE-8 | NOT STARTED |
+| 54 | Store Image Upload | media | P7 | MEDIA-* (upload matrix) | NOT STARTED |
+| 55 | Sales Report | analytics | P12 | STORE-16, ANA-4 | NOT STARTED |
+| 56 | Payout History | payout | P9 | STORE-15, PAYOUT-10 | NOT STARTED |
+| 57 | Seller Review Management | review | P8 | REV-8 | NOT STARTED |
+| 58 | Seller Account Settings | auth + payout | P1 · P9 | PAYOUT-11 | NOT STARTED |
+
+---
+
+## 5. Admin system — 11 features (59–69)
+
+| # | Feature | Owner | Phase | Acceptance | Status |
+|---:|---|---|---|---|---|
+| 59 | Admin Dashboard Overview | admin + analytics | P12 | ANA-5 | NOT STARTED |
+| 60 | User Management | auth | P1 | ADMIN-1 | NOT STARTED |
+| 61 | Seller Management | store + analytics | P12 | ADMIN-2 | NOT STARTED |
+| 62 | Seller Approval | store | P7 | ADMIN-2, ADMIN-3 | NOT STARTED |
+| 63 | Admin Product Management | catalog | P7 | ADMIN-4 | NOT STARTED |
+| 64 | Category Management | catalog | P7 | STORE-10, STORE-11 | NOT STARTED |
+| 65 | Order Monitoring | order | P5 | — (read-only, cross-store) | NOT STARTED |
+| 66 | Platform Reports | analytics | P12 | ANA-6 | NOT STARTED |
+| 67 | Dispute Handling | support | P12 | SUPPORT-1, SUPPORT-2, SUPPORT-3, SUPPORT-4 | NOT STARTED |
+| 68 | Payout Approval | payout | P9 | PAYOUT-8, PAYOUT-9, PAYOUT-12 | NOT STARTED |
+| 69 | System Settings | admin (+ config) | P12 | ADMIN-5, ADMIN-7 | NOT STARTED |
+
+---
+
+## 6. Shared system — 12 features (70–81)
+
+| # | Feature | Owner | Phase | Acceptance | Status |
+|---:|---|---|---|---|---|
+| 70 | Global Navigation and Header | web only | — | — | WEB ONLY |
+| 71 | Global Footer | web only | — | — | WEB ONLY |
+| 72 | Responsive Layout | web only | — | — | WEB ONLY |
+| 73 | Email Notification Service | notification | P1 (templates) · P12 (full) | NOTIF-4 | NOT STARTED |
+| 74 | In App Notifications | notification | P12 | NOTIF-1, NOTIF-2, NOTIF-3 | NOT STARTED |
+| 75 | Image Upload Service | media | P7 | upload matrix (MIME, size, dimensions) | NOT STARTED |
+| 76 | Payment Gateway Integration | payment | P6 | PAY-1, PAY-3, PAY-4, PAY-5, PAY-6 | NOT STARTED |
+| 77 | Input Validation and Error Handling | gateway + all | P0 (framework) · every phase (use) | SEC-1, ADR-0019 fixtures | NOT STARTED |
+| 78 | API Documentation with Swagger | all + gateway | P0 | — (non-production only) | NOT STARTED |
+| 79 | Logging and Monitoring | all | P0 (baseline) · every phase | redaction test, G0 trace | NOT STARTED |
+| 80 | Security Hardening | gateway + all | P0 · P1 | SEC-1, SEC-2, SEC-3, SEC-4 | NOT STARTED |
+| 81 | Multi Language Support | web + catalog + store | P2 · P3 | — (`Accept-Language`) | NOT STARTED |
+
+---
+
+## 7. Roll-up
+
+| System | Features | Phases | Not started |
+|---|---:|---|---:|
+| Authentication | 14 | P1 | 14 |
+| Buyer website | 24 | P1–P8 | 24 |
+| Seller system | 20 | P1–P12 | 20 |
+| Admin system | 11 | P1–P12 | 11 |
+| Shared system | 12 | P0–P12 | 12 |
+| **Total** | **81** | | **81** |
+
+A feature shared across phases is credited to the **later** phase for the purpose of completion, and to the earlier phase for the purpose of its first working slice.
+
+---
+
+## 8. Maintenance rules
+
+1. The row is updated in the same change that completes the feature — never in a later "bookkeeping" session.
+2. Row changes to `DONE` require the phase file's gate evidence.
+3. A feature that cannot be completed is set `DEFERRED` **with** a `TECH_DEBT.md` id; a silent blank is a false report.
+4. New features do not exist (A-1). If §9 gains a row, this table gains a row in the same change.
+
+---
+
+*Every feature ends in exactly one row. A feature with no row is a feature nobody owns.*

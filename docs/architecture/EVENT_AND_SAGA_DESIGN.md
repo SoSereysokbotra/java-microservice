@@ -1,0 +1,296 @@
+# Events, Sagas and Asynchronous Consistency
+
+> **Status:** ACTIVE · **Owner:** Architecture · **Last reviewed:** P0 planning
+> **Source:** spec §3.7–§3.10, §19.8, §21.2, Appendix A · Normative on conflict: spec §19–§23
+> **Audience:** any agent publishing or consuming an event, or touching checkout, refund, payout or settlement
+
+---
+
+## 1. Why this document exists
+
+This system has no distributed transactions. Everything that must happen "as well as" a commit — email, notifications, search indexing, rating aggregates, analytics, payout accrual — happens through events. Everything that must happen "instead of" a commit — reserving stock, settling a payment, moving money — happens through an explicit saga with compensation.
+
+Getting this wrong produces the two failure modes that have cost real marketplaces the most: **double-spending stock** and **double-settling money**. Both are prevented structurally here, not by care.
+
+---
+
+## 2. Transport and envelope
+
+| Aspect | Decision |
+|---|---|
+| Broker | RabbitMQ 4.x (D1); topic exchange `kc.events`, dead-letter exchange `kc.dlx` |
+| Routing key | the event type, e.g. `order.placed.v1` |
+| Envelope | spec Appendix A: `id` (UUIDv7), `type`, `source`, `subject`, `time`, `traceparent`, `idempotencyKey`, `version`, `data` |
+| Naming | `domain.entity.verb.v1`, past tense, facts not commands |
+| Payload | ids plus the minimal facts needed to react — never a full aggregate snapshot |
+| Ordering | guaranteed per partition key (`orderId`, `storeId`, `payoutId`) only; never globally |
+| Contracts | JSON Schema in `contracts/asyncapi/`; validated by producers in tests and consumers at receive |
+| Breaking change | new `.vN` suffix; both versions run during overlap; the old one is retired by ADR |
+
+The broker is an implementation detail behind the `platform-messaging` adapter: swapping to Kafka touches only that adapter (D1).
+
+---
+
+## 3. Outbox: the reliability mechanism
+
+Every producer writes to `outbox_events` **in the same local transaction as the state change** (A-14). A separate relay publishes after commit.
+
+```text
+@Transactional {
+    orderRepository.save(order);              // state
+    outbox.append(OrderPlacedV1.of(order));   // same transaction
+}                                             // commit → both or neither
+
+relay (@Scheduled ~500ms, or pg_notify)
+   select unpublished rows FOR UPDATE SKIP LOCKED
+   publish with publisher confirms → set published_at
+   on failure: attempts++, last_error, exponential backoff, alert at threshold
+```
+
+Rules:
+
+- Never publish inside a business transaction directly to the broker — a commit rollback would leave a phantom event.
+- The relay is idempotent and multi-instance safe (`SKIP LOCKED` or ShedLock).
+- `occurred_at` orders the backlog; the relay drains oldest-first.
+- Retention: published rows are purged after 7 days (≥ the reconciliation window).
+- A stuck relay is a page-worthy alert: side effects stop even though writes succeed.
+
+---
+
+## 4. Consumers: idempotency and failure handling
+
+```text
+@RabbitListener(queues = "order.payment.succeeded")
+@Transactional
+void on(PaymentSucceededV1 event) {
+    if (!processedEvents.claim(consumerGroup, event.id())) return;  // duplicate → no-op
+    orderService.markPaid(event.data());                            // state change + its own outbox rows
+}
+```
+
+| Rule | Detail |
+|---|---|
+| Deduplicate on `event_id` | `processed_events(consumer_group, event_id)` primary key — a duplicate delivery is normal, not an error |
+| Manual ack, bounded retry | retry with backoff; after 5 failures route to `dlq.<queue>` with the reason |
+| Unknown `type` | log at INFO and skip — never crash the consumer |
+| Malformed known event | retry, then DLQ; never partially apply |
+| Poison message | inspected and replayed manually, audited; never auto-dropped |
+| Cross-service writes | a consumer never writes another service's data; it calls that service's internal API or emits a further event |
+| Ordering | do not assume; use the id in the payload to fetch current state when needed |
+
+---
+
+## 5. Event catalog (canonical)
+
+Full payload keys: spec §19.8. Summary by producer:
+
+| Producer | Events |
+|---|---|
+| auth | `user.registered`, `user.verified`, `user.password.changed`, `user.suspended`, `user.profile.updated` |
+| store | `store.created`, `store.updated`, `store.approved`, `store.rejected` |
+| catalog | `product.created`, `product.updated`, `product.archived`, `stock.decremented`, `stock.restored` |
+| order | `order.placed`, `order.status.changed`, `order.cancelled`, `order.delivered` |
+| payment | `payment.succeeded`, `payment.failed`, `payment.refunded`, `subscription.paid` |
+| payout | `payout.created`, `payout.paid`, `payout.cancelled` |
+| promotion | `slide.submitted`, `slide.approved`, `slide.rejected` |
+| review | `review.created`, `review.replied`, `review.flagged`, `review.aggregate.updated` |
+| pos | `pos.sale.completed`, `pos.refund.completed`, `pos.shift.closed` |
+| support | `support.case.opened`, `support.message.added`, `support.case.resolved` |
+| media | `media.ready` |
+| notification | `notification.created` |
+| any | `email.requested` |
+
+*(all `.v1`)*
+
+**Consumption matrix (minimum required)**
+
+| Consumer | Must react to |
+|---|---|
+| notification | `user.registered`, `user.verified`, `user.password.changed`, `order.placed`, `order.status.changed`, `order.cancelled`, `payment.succeeded`, `payment.failed`, `subscription.paid`, `payout.paid`, `review.replied`, `slide.approved`, `slide.rejected`, `store.approved`, `store.rejected`, `support.message.added`, `email.requested` |
+| catalog | `review.aggregate.updated`, `store.updated`, `media.ready` |
+| store | `user.registered` (seller intent → create draft store), `subscription.paid`, `review.aggregate.updated` |
+| cart | `product.updated` |
+| order | `payment.succeeded`, `payment.failed`, `payment.refunded` |
+| payment | `order.placed`, `order.cancelled`, `slide.approved` |
+| payout | `order.delivered`, `payment.refunded` |
+| review | `order.delivered` |
+| analytics | `order.*`, `payment.*`, `review.*`, `product.*`, `user.*`, `pos.*` |
+| promotion | `payment.succeeded` |
+
+---
+
+## 6. The checkout saga (the highest-risk flow)
+
+### 6.1 Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Buyer
+    participant G as Gateway
+    participant O as order-service
+    participant C as cart-service
+    participant K as catalog-service
+    participant P as payment-service
+
+    B->>G: POST /api/orders (Idempotency-Key, items? or cart)
+    G->>O: create order (idempotency guard)
+    O->>O: validate, merge duplicate lines (BR-09), reject client totals (BR-05)
+    alt items omitted
+        O->>C: GET /internal/carts/{userId}
+        C-->>O: lines
+    end
+    O->>K: POST /internal/stock/reserve {orderId, lines}
+    K->>K: single transaction, conditional UPDATE per line (stock >= qty)
+    alt reserved
+        K-->>O: price/name/seller/store snapshots
+        O->>O: persist order PENDING + items + delivery + history (local tx + outbox)
+        O->>C: DELETE /internal/carts/{userId} (best effort, idempotent)
+        alt COD
+            O-->>B: 201 {order} (payment PENDING)
+        else ABA_PAYWAY
+            O->>P: POST /internal/payments (orderId, amount, idempotencyKey)
+            P-->>O: tranId + qr payload
+            O-->>B: 201 {order}; client polls status
+        end
+    else any line fails
+        K-->>O: 409 INSUFFICIENT_STOCK {available, requested}
+        O->>K: POST /internal/stock/release {orderId} (idempotent)
+        O-->>B: 409 (no order persisted)
+    end
+```
+
+### 6.2 Ordering decisions
+
+- **Reserve before persist.** Stock is reserved first, so two buyers can never both buy the last unit (ORD-4). If persistence then fails, the release call compensates. If the process dies between reserve and persist, the release is re-driven by a recovery job keyed on `orderId` — which is why reserve/release are idempotent and keyed, not fire-and-forget.
+- **Order is created once.** `Idempotency-Key` plus a saga/idempotency record makes a client retry return the same order, never a second one.
+- **Cart clear is best effort.** A failed cart clear never fails the order (it is idempotent and retried).
+- **Payment never advances fulfilment.** Paying sets `paymentStatus = PAID`; `orderStatus` moves only through the state machine (spec §20.5 note).
+
+### 6.3 Compensation matrix
+
+| Failure | Compensation | Verified by |
+|---|---|---|
+| A line cannot be reserved | release every previously reserved line; no order written | ORD-6 |
+| Order persist fails after reserve | `POST /internal/stock/release` keyed by `orderId` | ORD-6 |
+| Cart clear fails | log + retry; order stands | CART-8 path |
+| Payment initiation fails | order stays `PENDING` with payment `FAILED`; retry or cancel allowed | PAY-1/PAY-2 |
+| Webhook never arrives | polling settles via `check-transaction-2`; expiry job cancels unpaid orders and releases stock | PAY-3, plus the P6 expiry-job test |
+| Order cancelled after payment | `payment-service` refunds; catalog releases stock; `refundStatus` becomes `PARTIAL`/`FULL` — **`orderStatus` is `CANCELLED`**, because there is no `REFUNDED` member in `OrderStatus` (§19.2) | ORD-9, PAY-4 |
+| Duplicate webhook | unique `tran_id` + `processed_events` — settles once | PAY-4, PAY-5 |
+| Saga worker killed mid-flight | recovery job reconciles reserve/persist/release by `orderId` | P5 chaos test |
+
+**Rule:** every compensable action is idempotent and keyed by the aggregate id, so compensation can be retried any number of times with no double effect.
+
+---
+
+## 7. Payment settlement (money correctness)
+
+```text
+createIntent(order) → PayWay purchase (KHQR) → store attempt(tranId) → return QR + expiry
+webhook OR browser poll  (trigger only, always answer 200)
+        ↓
+check-transaction-2 (authoritative)
+        ↓ payment_status_code
+        ├── 0 approved → settle(tranId) guarded by UNIQUE(tran_id) + status <> 'PAID'
+        │                 → outbox payment.succeeded.v1 (once)
+        │                 → order marks PAID; store extends plan; notification sends receipt
+        ├── 2 pending  → keep PENDING (never cancel; expiry job handles timeouts)
+        ├── 3/7        → FAILED
+        └── 4          → REFUNDED
+```
+
+Non-negotiables:
+
+- The **webhook is a trigger**, never a settlement (spec §19.7, §20.5). Settlement reads ABA's answer.
+- A settlement that updates zero rows means "already settled" — not an error, and never a second event.
+- `payment-service` is the source of truth for *money collected*; `order-service` for *fulfilment*. Neither infers the other.
+- Refunds are separate records with their own provider reference, not edits of the original payment.
+- Daily reconciliation compares settled transactions against the provider statement; a non-zero diff pages finance.
+
+---
+
+## 8. Payout accrual (event-driven ledger)
+
+| Trigger | Effect |
+|---|---|
+| `order.delivered.v1` | create `payable_ledger` row per seller: `gross`, `commission` (BR-19/20), signed `net` (BR-21), `available_at = delivered_at + holdDays` |
+| `payment.refunded.v1` | reverse or reduce the ledger entry by the store's prorated share (BR-20) |
+| admin creates payout | select `AVAILABLE` lines not in an active payout; snapshot commission rate and account; insert payout + lines (`ACTIVE`) |
+| payout cancelled | set its lines `RELEASED`; they return to available balance (BR-25) |
+| payout paid | lines stay `ACTIVE`; publish `payout.paid` |
+
+Guards: `UNIQUE (order_id, seller_user_id)` on the ledger; partial unique index `payout_lines(order_id) WHERE status='ACTIVE'`. Together they make double payment structurally impossible even under a double click or a replayed event.
+
+POS sales never produce ledger entries (BR-22). COD produces a **negative** net — the seller owes the commission.
+
+---
+
+## 9. Consistency expectations by data type
+
+| Data | Consistency | Staleness tolerated | Consequence for the UI |
+|---|---|---|---|
+| Price and stock at checkout | **strong** (synchronous read + conditional update) | 0 | correctness of money |
+| Product detail stock | strong (read from catalog) | seconds | "in stock" can be momentarily optimistic |
+| Product list ratings | eventual | seconds–minutes | documented; never fails the page |
+| Search index | eventual | seconds | a new product may lag; detail page still resolves |
+| Notifications, email | eventual | minutes | retry + DLQ |
+| Seller analytics / admin dashboards | eventual | minutes–hours (rollups) | dashboards show `degraded: []` when a source is down |
+| Payout balances | eventual after delivery | hold window by design | balances derive from the ledger, never a cached total |
+
+Platform rule: **fail closed on money, fail open on enrichment** (P-5). A stale rating is acceptable; a stale price is not.
+
+---
+
+## 10. Testing the asynchronous paths
+
+| Test | Asserts |
+|---|---|
+| Outbox relay | a state change and its event row commit atomically; relay publishes exactly once; killing the relay mid-batch produces no duplicates and no gaps |
+| Consumer idempotency | the same message delivered twice changes state once (NOTIF-2, ANA-2, PAY-4) |
+| Unknown type | consumer logs and skips, does not crash |
+| DLQ | a poison message lands in `dlq.<queue>` with its reason and is replayable |
+| Saga happy path | placed → reserved → intent → settled → cart cleared |
+| Saga compensation | reservation failure releases previous lines; payment failure releases stock; cancel-after-pay refunds |
+| Chaos | stopping `payment-service` / `catalog-service` opens the breaker, fails fast with `503`, leaves no partial state |
+| Replay | replaying a day of events into a fresh read model matches the live model |
+
+These are slow and inherently flaky; run them nightly and on any change to saga or consumer code (see [`../quality/TEST_STRATEGY.md`](../quality/TEST_STRATEGY.md) §6).
+
+---
+
+## 11. Anti-patterns (each has caused a real incident)
+
+| Anti-pattern | Why it fails | Correct approach |
+|---|---|---|
+| Publishing to the broker inside the business transaction | rollback leaves a phantom event; crash loses a committed one | outbox in the same transaction |
+| Consumer without dedupe | redelivery double-decrements stock or double-sends email | `processed_events` claim |
+| "Exactly once delivery" assumptions | the broker guarantees at-least-once | at-least-once + idempotent consumer |
+| Settling from the webhook body | spoofable, may be replayed, may be stale | verify, then `check-transaction-2` |
+| Cross-service write from a consumer | boundary violation, split-brain ownership | call the owning service's internal API or emit a further event |
+| Event carrying a full aggregate snapshot | consumers silently depend on stale copies | ids plus minimal facts |
+| Relying on global ordering | parts arrive out of order between aggregates | per-aggregate ordering + fetch current state |
+| Synchronous fan-out to build a page | latency and cascading failure | BFF composition with timeouts and `degraded[]` |
+| Retrying a non-idempotent request automatically at the gateway | duplicate orders | retry only idempotent GETs |
+
+---
+
+## 12. Platform implementation (`platform-messaging`, P0-T6)
+
+| Concern | Implementation |
+|---|---|
+| Tables | `outbox_events`, `idempotency_keys`, `processed_events(consumer_group, event_id)`, shipped as platform `V1` (`db/platform`); see DATA_MODEL §4 and Q-31 |
+| Envelope | `EventEnvelope` record, Appendix A field order. `EventJson`: ISO-8601 UTC `time`, `BigDecimal` as string, unknown fields ignored. `version` must equal the `.vN` suffix |
+| Row ↔ envelope | `event_type`/`event_version`/`payload`/`occurred_at` map directly; `subject` = `aggregate_type/aggregate_id`; `source`, `traceparent`, `idempotencyKey` live in `headers` |
+| Append | `Outbox.append(OutboxMessage)`: JDBC insert in the caller's transaction (works with JPA). Refused outside a transaction (A-14). `source` = `spring.application.name` (required) |
+| Relay | `OutboxRelay`: 100 rows per transaction, `FOR UPDATE SKIP LOCKED`, oldest first. Sent on one channel with **correlated publisher confirms** (5 s), persistent, routing key = type, AMQP `traceparent` header. Confirmed → `published_at`; failed → `attempts++`, `last_error` (payload-free). Scheduler: 500 ms idle, immediate while draining, exponential backoff to 30 s on failure, hourly retention (7 d published outbox, 30 d `processed_events`). Requires `spring.rabbitmq.publisher-confirm-type=correlated` (startup fails otherwise) |
+| Delivery | at-least-once: a crash after send but before commit republishes the batch with the **same** event ids, absorbed by consumer dedupe (proven by `OutboxRelayIT`). Concurrent relays never publish the same row; per-aggregate order is best-effort across instances (consumers never assume order, §4) |
+| Consumer | `IdempotentEventConsumer.consume(Message)`: unreadable → `MalformedEventException`; unknown type → INFO + ack; else claim + `handle` in one local transaction |
+| Ack / retry / DLQ | Platform `rabbitListenerContainerFactory`: container acks only after the listener returns, i.e. after commit (Q-32). 5 attempts, backoff 0.5→4 s; malformed messages skip retry. Then republished to `kc.dlx` → `dlq.<queue>` with `x-exception-type`, `x-original-queue`, `x-failed-at` (exception type only, A-16). The queue's own DLX args are the fallback |
+| Topology | `kc.events` and `kc.dlx` declared by the platform; `EventTopology.consumerQueue("<service>.<purpose>", keys…)` declares queue + `dlq.<queue>` + bindings |
+| Tracing | `traceparent` captured at append from Micrometer Tracing when present (`platform-observability`), else omitted |
+| Metrics | `OutboxBacklogMetrics` binds `OutboxRelay.pendingCount()` to `outbox_unpublished_total{service}` for Micrometer; alert definition remains in P0-T15. AsyncAPI envelope schema and producer schema tests remain TD-010 |
+
+---
+
+*Event names, payload keys and envelope are the contract (spec §19.8 + Appendix A). A change here requires an ADR, an AsyncAPI update and a phase note.*
