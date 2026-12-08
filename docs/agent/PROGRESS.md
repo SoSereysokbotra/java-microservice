@@ -1,6 +1,6 @@
 # Progress Board
 
-> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T13 complete (S017); next P0-T14
+> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T14 verified (S018)
 > **Rule:** this file describes what actually happened. When it disagrees with the roadmap, this file is right and the roadmap gets corrected.
 
 ---
@@ -11,7 +11,7 @@
 |---|---|
 | Project status | `IN PROGRESS` |
 | Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T13 complete by Codex S017 on 2026-12-08; P0-T14 CI pipeline next) |
+| Phase status | `IN_PROGRESS` (P0-T14 complete; P0-T15 next; G0 remains open) |
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
@@ -25,7 +25,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 76 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: `mvnw.cmd -q verify` 169 tests, 0 failures/errors/skips across 31 reports on JDK 24 |
+| P0 | Foundation and platform | IN_PROGRESS | 82 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: T14 `mvnw.cmd -q verify` 169 tests, 0 failures/errors/skips across 31 reports on JDK 24; JaCoCo, Checkstyle, SpotBugs passed |
 | P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
@@ -72,7 +72,8 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T11 | `discovery-server` Eureka, Git-backed `config-server`, and config repository layout | complete (S015; full reactor green) |
 | P0 | P0-T12 | Reactive gateway skeleton, CORS, same-origin CSRF guard, Redis/Bucket4j rate limits, correlation id and optional JWT pre-check | complete (S016; 5 integration + 1 unit test green) |
 | P0 | P0-T13 | Reference service end-to-end harness | complete (S017; 169 full-reactor tests green) |
-| P0 | P0-T14 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining; P0-T14 CI pipeline next |
+| P0 | P0-T14 | CI pipeline with path filters and all gates | complete (S018; 169 tests green; local gates green; remote PR checks pending) |
+| P0 | P0-T15 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining |
 
 ---
 

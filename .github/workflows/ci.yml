@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Select affected Maven projects
+    runs-on: ubuntu-24.04
+    outputs:
+      base_sha: ${{ steps.select.outputs.base_sha }}
+      full: ${{ steps.select.outputs.full }}
+      modules: ${{ steps.select.outputs.modules }}
+      run_tests: ${{ steps.select.outputs.run_tests }}
+      run_contracts: ${{ steps.select.outputs.run_contracts }}
+      build_reference_image: ${{ steps.select.outputs.build_reference_image }}
+    steps:
+      - name: Check out full history for accurate path filtering
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select impacted modules and gates
+        id: select
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="$PR_BASE"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            base="$PUSH_BEFORE"
+          else
+            base="$(git rev-parse origin/main)"
+          fi
+          bash scripts/ci/select-maven-projects.sh "$base" "$GITHUB_SHA"
+
+  format:
+    name: Check changed-file whitespace
+    needs: changes
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whitespace errors in the change
+        run: git diff --check '${{ needs.changes.outputs.base_sha }}...${{ github.sha }}'
+
+  verify:
+    name: Build, tests, coverage, and static analysis
+    needs: changes
+    if: needs.changes.outputs.run_tests == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify complete Maven reactor
+        if: needs.changes.outputs.full == 'true'
+        run: ./mvnw -B -ntp verify
+      - name: Verify affected modules and their dependencies
+        if: needs.changes.outputs.full != 'true' && needs.changes.outputs.modules != ''
+        run: ./mvnw -B -ntp -pl '${{ needs.changes.outputs.modules }}' -am verify
+
+  contracts:
+    name: OpenAPI and AsyncAPI validation
+    needs: changes
+    if: needs.changes.outputs.run_contracts == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source and base revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - name: Lint contracts and detect breaking OpenAPI changes
+        run: bash scripts/ci/verify-contracts.sh '${{ needs.changes.outputs.base_sha }}' '${{ github.sha }}'
+
+  dependencies:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Review dependency changes for high or critical vulnerabilities
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
+        with:
+          fail-on-severity: high
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan for committed secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  reference-image:
+    name: Build and scan reference image
+    needs: changes
+    if: needs.changes.outputs.build_reference_image == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the non-root reference-service image
+        run: docker build --pull --file platform-services/reference-service/Dockerfile --tag khmercraft/reference-service:${{ github.sha }} .
+      - name: Assert the image has a non-root runtime user
+        shell: bash
+        run: |
+          image_user="$(docker image inspect --format '{{.Config.User}}' khmercraft/reference-service:${{ github.sha }})"
+          test -n "$image_user"
+          test "$image_user" != "0"
+          test "$image_user" != "root"
+      - name: Fail on high or critical image vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: khmercraft/reference-service:${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'

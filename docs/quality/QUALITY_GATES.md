@@ -42,6 +42,8 @@ An agent must not commit with a failing local test. `--no-verify` is prohibited.
 
 All of the following must pass. Any failure blocks merge.
 
+P0 implementation lives in `.github/workflows/ci.yml`. The affected-project selector is `scripts/ci/select-maven-projects.sh`; root POM, wrapper, shared platform, deployment, contract, or workflow changes run the full reactor. Service-local changes select that module and its reactor dependencies. Java checks run on JDK 21; JaCoCo, Checkstyle and SpotBugs are bound to Maven `verify`. Gitleaks and GitHub dependency review run on pull requests. Contract files are linted and OpenAPI compatibility is compared with the PR base. Pact provider verification remains deferred to P6 per Q-01.
+
 | # | Check | Evidence |
 |---:|---|---|
 | 1 | Compile + Enforcer (Java 21) | CI log |

@@ -595,3 +595,26 @@
 - Committed the T13 outcome as `87e2952` (`P0/reference-service: prove request outbox and trace path (P0-T13)`) and pushed `feat/p0-reference-service-t13` to `origin`.
 - `gh auth status` reports no signed-in GitHub host, so PR creation and merge could not be completed. PR creation link: `https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-reference-service-t13`.
 - Per `AGENTS.md` §11 and ADR-0020, do not push directly to `main`. After the PR is merged, create `feat/p0-ci-t14` from latest `main` and begin P0-T14.
+
+## S018 — 2026-12-08 — P0-T14 CI pipeline — Codex
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/ISSUES.md`, `docs/agent/BUGS.md`, `docs/agent/MISTAKES.md`, `docs/agent/TECH_DEBT.md`, `docs/agent/LESSONS_LEARNED.md`, `docs/agent/TRACEABILITY.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/phases/PHASE-P0.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/quality/QUALITY_GATES.md`, `docs/quality/TEST_STRATEGY.md`, `docs/decisions/open-questions.md`, and `spring-boot-microservices-migration.md` §§12.12–14.
+**Claim:** P0-T14 on `feat/p0-ci-t14`: add path-filtered CI for the current Maven reactor and enforce the phase's quality gates, including coverage failure thresholds.
+
+**Baseline**
+- `mvnw.cmd -q verify` on JDK 24 after fast-forwarding to merged T13 `dbcf7b5` — exit 0; 169 tests, 0 failures/errors/skips across 31 reports.
+
+**Work done**
+- Added `.github/workflows/ci.yml` with least-privilege jobs for changed-file whitespace, path-filtered Maven verification, OpenAPI/AsyncAPI validation, PR dependency review, Gitleaks, and a non-root reference image build plus Trivy scan. Actions are pinned to immutable commit SHAs.
+- Added `scripts/ci/select-maven-projects.sh` for full-reactor/shared change selection, per-service selection, reference-image selection, and docs-only skips. Added `scripts/ci/verify-contracts.sh`; Pact verification remains deferred under Q-01.
+- Bound JaCoCo coverage thresholds, Checkstyle, and SpotBugs to Maven `verify`; added Checkstyle configuration and made `mvnw` executable for Linux CI.
+- Fixed Checkstyle findings in the two platform test files and two gateway files. BUG-003 records the root cause and check.
+- Documented the workflow and quality gates; marked T14 complete. P0 is 82% with T15 next; G0 remains open.
+
+**Verification**
+- `mvnw.cmd -q verify` on JDK 24 — exit 0; 169 tests, 0 failures/errors/skips across 31 reports. This includes JaCoCo, Checkstyle, and SpotBugs.
+- Bash syntax checks passed for both CI scripts. CI YAML parsed with PyYAML. Contract validation script smoke passed (no contracts are defined in P0). Path selector smoke passed for the current full-reactor diff. `git diff --check` passed.
+- GitHub PR checks have not run yet; record their actual result after pushing the branch and opening the PR.
+
+**State on exit**
+- P0 remains `IN_PROGRESS` at 82%; T14 complete; T15 (dashboards, alerts, and runbooks) next. G0 is not met.
+- Branch: `feat/p0-ci-t14`; changes are not yet committed or pushed.

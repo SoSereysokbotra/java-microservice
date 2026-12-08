@@ -117,6 +117,8 @@ Release tag
 
 **Path-filtered CI:** a change under `services/catalog-service/**` builds and tests only that module and its dependants (spec §11.1).
 
+**P0 CI implementation:** `.github/workflows/ci.yml` runs on pull requests to `main`, pushes to `main`, and manual dispatch. `scripts/ci/select-maven-projects.sh` runs the full reactor for root/build/shared-platform/infra/contract changes, selects an application module with Maven `-am` for service-local changes, and skips Java work for documentation-only changes. The Java job uses JDK 21 and `./mvnw verify`; Maven enforces the platform rules, Checkstyle, SpotBugs, and JaCoCo thresholds. Pull requests also run GitHub dependency review (fail on high or critical), OpenAPI lint and breaking-change comparison, AsyncAPI validation, and Gitleaks. The reference-service path builds a local non-root image and fails Trivy scans on high or critical findings. The workflow only builds images; publishing, signing, and deployment need separately configured environments and credentials.
+
 ---
 
 ## 6. Database operations

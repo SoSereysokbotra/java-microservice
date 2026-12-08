@@ -90,15 +90,21 @@ class EventEnvelopeTest {
             "[]",
             "null",
             // missing id
-            "{\"type\":\"order.placed.v1\",\"source\":\"s\",\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":1,\"data\":{}}",
+            "{\"type\":\"order.placed.v1\",\"source\":\"s\",\"subject\":\"order/1\","
+                    + "\"time\":\"2026-12-06T09:15:22Z\",\"version\":1,\"data\":{}}",
             // version does not match the .vN suffix
-            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"order.placed.v1\",\"source\":\"s\",\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":2,\"data\":{}}",
+            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"order.placed.v1\",\"source\":\"s\","
+                    + "\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":2,\"data\":{}}",
             // command-style / unversioned type
-            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"PlaceOrder\",\"source\":\"s\",\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":1,\"data\":{}}",
+            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"PlaceOrder\",\"source\":\"s\","
+                    + "\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":1,\"data\":{}}",
             // data is not an object
-            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"order.placed.v1\",\"source\":\"s\",\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":1,\"data\":[]}",
+            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"order.placed.v1\",\"source\":\"s\","
+                    + "\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"version\":1,\"data\":[]}",
             // malformed traceparent
-            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"order.placed.v1\",\"source\":\"s\",\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\",\"traceparent\":\"abc\",\"version\":1,\"data\":{}}"
+            "{\"id\":\"01937b3c-7d2e-7c3a-9a1f-2b4c6d8e0f12\",\"type\":\"order.placed.v1\","
+                    + "\"source\":\"s\",\"subject\":\"order/1\",\"time\":\"2026-12-06T09:15:22Z\","
+                    + "\"traceparent\":\"abc\",\"version\":1,\"data\":{}}"
     })
     void rejectsMalformedEnvelopes(String body) {
         assertThatThrownBy(() -> EventJson.readEnvelope(body.getBytes(StandardCharsets.UTF_8)))

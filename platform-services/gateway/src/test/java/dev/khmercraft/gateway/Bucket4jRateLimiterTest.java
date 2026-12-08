@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 
 import dev.khmercraft.gateway.config.GatewayProperties;
 import dev.khmercraft.gateway.filter.Bucket4jRateLimiter;
-import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.distributed.AsyncBucketProxy;
 import io.github.bucket4j.distributed.proxy.AsyncProxyManager;
 import java.time.Duration;

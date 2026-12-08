@@ -58,7 +58,7 @@ No domain tables, no auth, no product endpoints, no seed catalogue beyond what t
 | [x] P0-T11 | `discovery-server` and `config-server` running | Done (S015): standalone Eureka and Git-backed Config Server; graceful shutdown and liveness/readiness probes; registry/config retrieval integration tests pass; config repository layout and secret boundaries documented |
 | [x] P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | Done (S016): Spring Cloud Gateway catch-all legacy route; configured credentialed CORS; cookie mutation same-origin guard; distributed Redis/Bucket4j 300/15 min plus conservative local Bucket4j fallback; optional tolerant RS256 pre-check and trusted-header replacement; generated/propagated correlation IDs; `/internal/**` rejected. `GatewayRouteIT` (5) and `Bucket4jRateLimiterTest` pass |
 | [x] P0-T13 | Reference service end to end | Done (S017): opt-in container health, POST ping, transactional state + outbox publish, propagated trace verified; gateway route and schema isolation proof included |
-| P0-T14 | CI pipeline with path filters and all gates | Fails on coverage threshold breach |
+| [x] P0-T14 | CI pipeline with path filters and all gates | Done (S018): full-reactor Maven verify passes with JaCoCo thresholds, Checkstyle, and SpotBugs; path-filtered workflow includes contract, dependency, secret, and reference-image scans |
 | P0-T15 | Dashboards + three alerts + runbooks scaffolded | Each alert links to a runbook |
 | P0-T16 | Seed script skeleton (idempotent, dev-profile gated) | Full seed lands in the phase that needs it |
 | P0-T17 | `docs/agent/PROGRESS.md` initialised with all phases | P0 set `IN_PROGRESS` |
@@ -108,6 +108,8 @@ No acceptance-test IDs from §22.2 apply to P0; the gate is infrastructure evide
 - [ ] `PROGRESS.md` updated; `HANDOFF.md` written; completion report appended below.
 
 P0-T13 evidence (S017): `ReferenceServiceIT` (2 tests) passes, including health, persisted ping, published outbox event, and traceparent. `GatewayRouteIT` exercises the gateway route and W3C trace propagation. The pinned image was built and started with the `reference` Compose profile; readiness and POST ping succeeded, and a live request through the gateway to the container produced one trace ID in the response and published outbox headers. Compose config validation and `SchemaIsolationIT` passed. The full reactor completed with 169 tests, 0 failures/errors/skips across 31 reports on JDK 24. This closes T13 only; CI, collected distributed trace, alerting, rollback timing, and remaining G0 items are still open for T14-T17 / phase exit.
+
+P0-T14 evidence (S018): `.github/workflows/ci.yml` runs path-selected Maven verification, contract validation, dependency review, Gitleaks, and a non-root reference image build with Trivy scanning. JaCoCo, Checkstyle, and SpotBugs are bound to Maven `verify`; P0 Pact provider verification remains deferred under Q-01. `mvnw.cmd -q verify` on JDK 24 passed: 169 tests, 0 failures/errors/skips across 31 reports. Checkstyle and SpotBugs completed as part of the same build. Selector smoke checks, YAML parsing, contract script smoke, shell syntax checks, and `git diff --check` passed. This closes T14 implementation; remote GitHub action results are recorded after PR checks complete. T15-T17 and the G0 exit evidence remain open.
 
 ---
 
