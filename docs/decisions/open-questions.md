@@ -56,7 +56,27 @@ A question that is answered permanently becomes an ADR and its state becomes `RE
 | Q-34 | The spec requires one schema and role per service but does not define their physical names. | Default: use normalized service slugs as schemas (`api_gateway`) and prefix login roles with `svc_` (`svc_api_gateway`). | Architecture | P0 / G0 | OPEN |
 | Q-35 | The spec requires the total service connection pool to remain at least 20% below `max_connections`, but gives no individual service limit. | Default: `max_connections=100`; `CONNECTION LIMIT 4` for each of 19 service roles (76 total maximum), leaving 24 slots (20 reserved + 4 additional headroom). Recalculate if service count or server limit changes. | SRE | P0 / G0 | OPEN |
 | Q-36 | Should the Config Server use a dedicated configuration repository or a directory in the application repository? | Default: local development uses the workspace Git repository with `deploy/config-repo` as the search path; shared environments may set `CONFIG_REPO_URI` to a separate read-only Git repository. Only non-secret configuration is stored in Git. Revisit before the first shared environment deploy. | Platform / SRE | P0 / G0 | OPEN |
-| Q-37 | T14's fail-closed Trivy scan finds critical Spring Framework advisories in the spec-mandated Spring Boot 3.5.x line. Should the architecture remain on Boot 3.5.x and hold the PR until a supported patch policy is available, or should the normative platform baseline move to a supported Spring Boot 4.x line through an ADR and a scoped migration? | **User decision (2026-12-08): retain the normative Boot 3.5.x baseline and keep T14 unmerged while the high/critical scan fails. Do not suppress findings or introduce a major-version change.** The scan reports 7 critical and 27 high findings; the public upstream fixed release for the Spring Framework advisories is 7.0.9, used by Boot 4.2. Compatible patch overrides (Jackson, pgJDBC, RabbitMQ client, Tomcat, Netty 4.1.139.Final) removed the OS and Netty findings, so the scan is down to these two Spring advisories and the remaining blocker is this Boot-line decision alone (S019). | User + Engineering Lead | P0 / before T14 merge | ANSWERED 2026-12-08: keep Boot 3.5 and leave PR blocked |
+| Q-37 | T14's fail-closed Trivy scan finds critical Spring Framework advisories in the spec-mandated Spring Boot 3.5.x line. Should the architecture remain on Boot 3.5.x and hold the PR until a supported patch policy is available, or should the normative platform baseline move to a supported Spring Boot 4.x line through an ADR and a scoped migration? | **User decision (2026-12-08): retain the normative Boot 3.5.x baseline and keep T14 unmerged while the high/critical scan fails. Do not suppress findings or introduce a major-version change.** The scan reports 7 critical and 27 high findings; the public upstream fixed release for the Spring Framework advisories is 7.0.9, used by Boot 4.2. Compatible patch overrides (Jackson, pgJDBC, RabbitMQ client, Tomcat, Netty 4.1.139.Final) removed the OS and Netty findings, so the scan is down to these two Spring advisories and the remaining blocker is this Boot-line decision alone (S019). | User + Engineering Lead | P0 / before T14 merge | ANSWERED 2026-12-08: keep Boot 3.5 and leave PR blocked. **Needs re-answer (S019): the two advisories are confirmed unfixable on 6.2 — see Q-37a** |
+
+### Q-37a — Evidence that no 6.2 fix exists (S019, 2026-12-09)
+
+Verified from `api.github.com/advisories`, not from the scanner's summary column:
+
+| CVE | GHSA | Affected 6.2 range | `first_patched_version` on 6.2 | Fixed only in | Affected code path |
+|---|---|---|---|---|---|
+| `CVE-2026-47884` | `GHSA-pc63-qcmh-9cmg` | `>= 6.2.0, <= 6.2.19` | `null` (never patched) | 7.0.9 (`7.0.0–7.0.8` also vulnerable) | `XsltView` rendering under a `/**` mapping → SSRF/RCE; CVSS 9.8 |
+| `CVE-2026-47890` | `GHSA-j9f9-w8pj-32f8` | `>= 6.2.0, <= 6.2.19` | `null` (never patched) | 7.0.9 (`7.0.0–7.0.8` also vulnerable) | SSE with view fragments → stream corruption; CVSS 9.8 |
+
+- Maven Central has no `spring-core` `6.2.20` or `6.2.21` (both 404), so `6.2.19` is the final 6.2 release. The 6.2 line is closed; a version override inside Boot 3.5 cannot clear these findings.
+- Exposure in this repository at P0: `reference-service` is the only servlet app and its sole web surface is `ReferencePingController` (`@RestController`). Grep finds no `XsltView`, no `SseEmitter`, no `text/event-stream`, and no view resolver. The vulnerable features are unreachable today, but the gate is version-based and fails closed.
+
+**Options for the human decision.** T14 cannot go green on Boot 3.5 while this gate is fail-closed, so one of these is required:
+
+1. **Move to Spring Boot 4.x** through an ADR and a scoped migration. Clears both CVEs at the root, but is a major-version change to the normative baseline, which Q-37 forbade.
+2. **Accept the risk with a documented, scoped exception** — keep Boot 3.5, keep the scan fail-closed for everything else, and record an approved, time-boxed waiver for exactly these two CVE ids with the unreachable-feature justification above and a repayment phase. This is the only route that unblocks T14 without touching the baseline, and it needs an explicit human approval because Q-37 banned suppression.
+3. **Stay blocked** — T14 and P0 remain open, G0 unmet, and P1 cannot start.
+
+Option 2 is the only one that satisfies both "keep Boot 3.5" and "merge T14"; it still needs the user's approval because it is a waiver, not a fix.
 
 ---
 
