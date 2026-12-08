@@ -4,7 +4,6 @@ target/
 *.jar
 !.mvn/wrapper/maven-wrapper.jar
 .mvn/timing.properties
-.mvn/wrapper/maven-wrapper.jar
 hs_err_pid*
 replay_pid*
 dependency-reduced-pom.xml
