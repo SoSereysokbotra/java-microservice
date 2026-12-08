@@ -1,0 +1,47 @@
+# ---- Java / Maven ----
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+replay_pid*
+dependency-reduced-pom.xml
+
+# ---- Build/IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+bin/
+
+# ---- OS ----
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ---- Node (legacy Angular app, kept until decommission) ----
+node_modules/
+dist/
+coverage/
+.angular/
+*.tsbuildinfo
+
+# ---- Secrets: A-17, never commit ----
+.env
+.env.*
+!.env.example
+*.p12
+*.jks
+*.pem
+*.key
+secrets/
+
+# ---- Local infrastructure secrets (P0-T9) ----
+deploy/compose/.env
