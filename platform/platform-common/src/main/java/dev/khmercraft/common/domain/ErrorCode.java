@@ -1,0 +1,62 @@
+package dev.khmercraft.common.domain;
+
+/** Stable API error codes and their documented HTTP status. */
+public enum ErrorCode {
+    INVALID_CODE(400),
+    INVALID_RESET_TOKEN(400),
+    CART_EMPTY(400),
+    CANNOT_EDIT(400),
+    SHIFT_ALREADY_OPEN(400),
+    PAYMENT_REQUIRED(400),
+    INVALID_CREDENTIALS(401),
+    INVALID_REFRESH_TOKEN(401),
+    TOKEN_STALE(401),
+    ACCOUNT_INACTIVE(403),
+    EMAIL_NOT_VERIFIED(403),
+    /** Authenticated but wrong role (C-3). Not in spec §19.5; added by P0-T5, see open-questions Q-28. */
+    FORBIDDEN(403),
+    ORDER_NOT_FOUND(404),
+    STORE_NOT_FOUND(404),
+    PRODUCT_NOT_FOUND(404),
+    CART_ITEM_NOT_FOUND(404),
+    ORDER_ITEM_NOT_FOUND(404),
+    INSUFFICIENT_STOCK(409),
+    OUT_OF_STOCK(409),
+    ILLEGAL_TRANSITION(409),
+    ALREADY_IN_STATUS(409),
+    ALREADY_REVIEWED(409),
+    ORDER_NOT_DELIVERED(409),
+    PRODUCT_IN_OPEN_ORDERS(409),
+    SLUG_TAKEN(409),
+    EMAIL_IN_USE(409),
+    ALREADY_REPLIED(409),
+    ORDER_NOT_PAYABLE(409),
+    CASE_CLOSED(409),
+    MEDIA_IN_USE(409),
+    ADDRESS_LIMIT(409),
+    FILE_TOO_LARGE(413),
+    UNSUPPORTED_MEDIA_TYPE(415),
+    VALIDATION_ERROR(422),
+    ACCOUNT_LOCKED(423),
+    RATE_LIMITED(429),
+    INTERNAL_ERROR(500),
+    PAYWAY_REQUEST_FAILED(502),
+    PAYMENT_UNAVAILABLE(503),
+    EMAIL_NOT_CONFIGURED(503),
+    OAUTH_NOT_CONFIGURED(503),
+    KHQR_NOT_SET_UP(503);
+
+    private final int httpStatus;
+
+    ErrorCode(int httpStatus) {
+        this.httpStatus = httpStatus;
+    }
+
+    public int httpStatus() {
+        return httpStatus;
+    }
+
+    public String code() {
+        return name();
+    }
+}
