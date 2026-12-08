@@ -635,3 +635,27 @@
 - `mvnw.cmd -q verify` on JDK 24 — exit 0; 169 tests, 0 failures/errors/skips across 31 reports. JaCoCo, Checkstyle, and SpotBugs pass.
 - `docker build --pull --file platform-services/reference-service/Dockerfile --tag khmercraft/reference-service:t14-patched .` — exit 0. `docker image inspect --format '{{.Config.User}}' khmercraft/reference-service:t14-patched` returned `spring:spring`.
 - New scan result is pending until this change is pushed and PR #3 reruns. Keep PR #3 blocked if Trivy still finds unresolved high/critical issues; Spring's Boot 3.5 line remains unchanged per Q-37.
+
+---
+
+## S019 — 2026-12-09 — P0-T14 Netty patch for the image scan — Clixad
+
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/ISSUES.md`, `docs/phases/PHASE-P0.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/decisions/open-questions.md` (Q-37), and the S018 entries in this log.
+
+**Claim:** continue S018 on `feat/p0-ci-t14`; finish the Netty patch for ISS-012 without touching the Boot 3.5 baseline.
+
+**Work done**
+- Confirmed Boot 3.5.16 manages Netty 4.1.135.Final, and that the two remaining Netty findings are fixed upstream in 4.1.136 (`CVE-2026-59901`, `netty-codec` bzip2 infinite loop) and 4.1.137 (`CVE-2026-75595`, `netty-handler` SNI routing bypass). Both fixes are inside the 4.1 line, so neither needs a Boot change.
+- Verified the in-progress `netty.version` override of 4.1.139.Final in `pom.xml` and kept that value: it clears both advisories, while the newest 4.1 patch (4.1.142.Final) was published the same day and adds nothing the scan requires.
+- The earlier Netty verification run died with its shell before finishing, so the full reactor was re-run to completion.
+- Updated `INFRASTRUCTURE_AND_DEPLOYMENT.md` to list every patch override and to state which findings remain and why.
+
+**Verification**
+- `mvnw.cmd -q verify` on JDK 24 — exit 0; 31 surefire reports, 169 tests, 0 failures, 0 errors, 0 skipped (JaCoCo, Checkstyle, and SpotBugs included).
+- Packaged-jar inspection: `BOOT-INF/lib/netty-{codec,handler,transport,buffer,common,resolver}-4.1.139.Final.jar`, proving the override reaches the artifact Trivy scans.
+- `git diff --check` — clean.
+- Not verified: the Trivy rescan. `git push origin feat/p0-ci-t14` was refused by the session permission policy, so commit `4f88301` is local only and PR #3 still tests the `de53f73` image.
+
+**State on exit**
+- P0 stays `IN_PROGRESS` at 76%; T14 remains blocked by ISS-012. Local commit `4f88301` awaits a human push, after which the PR #3 Trivy job decides whether only the two Spring Framework advisories remain.
+- Per Q-37 the two Spring findings stay unresolved and the scan stays fail-closed: no suppression, no Boot major-version change.

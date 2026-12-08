@@ -1,6 +1,6 @@
 # Progress Board
 
-> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-08 — P0-T14 verified (S018)
+> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-09 — P0-T14 compatible dependency patches, Netty override verified (S019)
 > **Rule:** this file describes what actually happened. When it disagrees with the roadmap, this file is right and the roadmap gets corrected.
 
 ---
@@ -11,11 +11,11 @@
 |---|---|
 | Project status | `IN PROGRESS` |
 | Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T14 complete; P0-T15 next; G0 remains open) |
+| Phase status | `IN_PROGRESS` (P0-T14 blocked on ISS-012; P0-T15 not started; G0 remains open) |
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
-| Blocking issues | ISS-012 / Q-37: T14 PR image scan has unresolved high/critical findings under the mandated Spring Boot 3.5.x baseline; keep the PR unmerged pending the architecture/security policy decision |
+| Blocking issues | ISS-012 / Q-37: T14 PR image scan has unresolved high/critical findings under the mandated Spring Boot 3.5.x baseline. Netty is patched locally in `4f88301` and awaits push plus rescan; the two Spring Framework advisories need Boot 4 and stay unresolved per Q-37. Keep the PR unmerged |
 
 ---
 
@@ -25,7 +25,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 76 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-08: T14 local Maven gates passed (169 tests, 0 failures/errors/skips); PR #3 image scan blocks merge (ISS-012 / Q-37) |
+| P0 | Foundation and platform | IN_PROGRESS | 76 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09: T14 local Maven gates passed with the Netty override (169 tests, 0 failures/errors/skips); PR #3 image scan blocks merge (ISS-012 / Q-37) |
 | P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
@@ -72,7 +72,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T11 | `discovery-server` Eureka, Git-backed `config-server`, and config repository layout | complete (S015; full reactor green) |
 | P0 | P0-T12 | Reactive gateway skeleton, CORS, same-origin CSRF guard, Redis/Bucket4j rate limits, correlation id and optional JWT pre-check | complete (S016; 5 integration + 1 unit test green) |
 | P0 | P0-T13 | Reference service end-to-end harness | complete (S017; 169 full-reactor tests green) |
-| P0 | P0-T14 | CI pipeline with path filters and all gates | blocked (S018; local/remote Maven gates green; PR #3 image scan red, ISS-012; user chose to retain Boot 3.5 per Q-37) |
+| P0 | P0-T14 | CI pipeline with path filters and all gates | blocked (S019; local and remote Maven gates green; compatible patches for Jackson, pgJDBC, RabbitMQ client, Tomcat, and Netty 4.1.139.Final verified locally in `4f88301`; PR #3 image scan red on the two Spring Framework advisories, ISS-012; user chose to retain Boot 3.5 per Q-37) |
 | P0 | P0-T15 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining |
 
 ---
