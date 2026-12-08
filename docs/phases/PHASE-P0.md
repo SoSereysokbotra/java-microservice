@@ -56,7 +56,7 @@ No domain tables, no auth, no product endpoints, no seed catalogue beyond what t
 | [x] P0-T9 | `deploy/compose/docker-compose.dev.yml` with all infrastructure | Health checks on every container. Done (S009): Postgres 17, Redis 7.4 (auth), RabbitMQ 4.1, Mailpit, MinIO (`pgsty/minio`, digest-pinned, Q-33) all healthy via `up --wait`; OpenSearch behind `--profile search`. Ports on 127.0.0.1; credentials from gitignored `.env` |
 | [x] P0-T10 | Postgres init: schemas, roles, grants, extension list | Done (S011): 19 service schemas and login roles with no cross-schema grants, `pg_trgm`, per-role 4-connection limit; `SchemaIsolationIT` green; connection budget documented in `docs/ops/database.md` |
 | [x] P0-T11 | `discovery-server` and `config-server` running | Done (S015): standalone Eureka and Git-backed Config Server; graceful shutdown and liveness/readiness probes; registry/config retrieval integration tests pass; config repository layout and secret boundaries documented |
-| P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | `/internal/**` returns 404 externally |
+| [x] P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | Done (S016): Spring Cloud Gateway catch-all legacy route; configured credentialed CORS; cookie mutation same-origin guard; distributed Redis/Bucket4j 300/15 min plus conservative local Bucket4j fallback; optional tolerant RS256 pre-check and trusted-header replacement; generated/propagated correlation IDs; `/internal/**` rejected. `GatewayRouteIT` (5) and `Bucket4jRateLimiterTest` pass |
 | P0-T13 | Reference service end to end | Health, one endpoint, one outbox event, one trace |
 | P0-T14 | CI pipeline with path filters and all gates | Fails on coverage threshold breach |
 | P0-T15 | Dashboards + three alerts + runbooks scaffolded | Each alert links to a runbook |
@@ -83,7 +83,8 @@ No domain tables, no auth, no product endpoints, no seed catalogue beyond what t
 | `RedactionTest` | token/password/account/long-base64 never appear in a rendered log line |
 | `OutboxRelayIT` | state change + event row commit atomically; relay publishes exactly once; killing the relay mid-batch loses nothing and duplicates nothing — **green since P0-T6** ("duplicates nothing" = no duplicate *effect*: a crash before commit redelivers the same event ids, which consumer dedupe absorbs) |
 | `SchemaIsolationIT` | a service role cannot select from another service's schema |
-| `GatewayRouteIT` | `/internal/**` is rejected externally; correlation id is generated and propagated |
+| `GatewayRouteIT` | legacy default route; `/internal/**` rejected externally; correlation id generated and propagated; CORS allowlist and same-origin cookie mutation guard; Redis rate limit returns 429 with `Retry-After` |
+| `Bucket4jRateLimiterTest` | Redis failure falls back to a stricter per-instance Bucket4j limit |
 | `ArchUnitBaseTest` | layer rules (§2.2 of `ENGINEERING_STANDARDS.md`) are enforced from the first service onward; exercised against representative API/service/domain/repo packages |
 | `AbstractIntegrationTestIT` | the base class starts Postgres, RabbitMQ and password-protected Redis, wires a `RANDOM_PORT` Spring app, and successfully connects to each dependency |
 

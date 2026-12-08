@@ -80,6 +80,12 @@ Java 21 (Temurin) is mandatory; the committed Maven wrapper is the only build en
 
 MinIO is local/dev only; production uses S3-compatible object storage behind a CDN.
 
+### Gateway runtime settings (P0-T12)
+
+`platform-services/gateway` listens on port `8080` and sends every path not rejected locally to `LEGACY_UPSTREAM_URI` (default `http://localhost:3001`). CORS origins are an explicit comma-separated `CORS_ALLOWED_ORIGINS` allowlist; credentials are enabled only for those origins. Cookie-authenticated mutations also require a same-origin `Origin` or `Referer`. The edge removes client-supplied `X-User-Id`, `X-User-Role` and `X-Token-Version`; optional RS256 pre-checking is enabled with `GATEWAY_JWT_PRECHECK_ENABLED=true` and requires `JWT_JWK_SET_URI`, `JWT_ISSUER` and `JWT_AUDIENCE`. Invalid or absent tokens remain anonymous during the legacy-upstream period.
+
+The default distributed global limit is 300 requests per IP per 15 minutes, as specified in §8.6. Bucket4j stores shared token buckets in Redis; if Redis is unavailable, the gateway falls back to a stricter per-instance limit of 20 requests per IP per minute. `GATEWAY_GLOBAL_RATE_LIMIT`, `GATEWAY_GLOBAL_RATE_WINDOW`, `GATEWAY_FALLBACK_RATE_LIMIT` and `GATEWAY_FALLBACK_RATE_WINDOW` configure these values. The client IP comes from the socket peer; forwarded IP headers are not trusted by default. `/internal` and `/internal/**` return 404 before rate limiting or proxying. Auth-specific limits are added with the auth service in P1.
+
 **Kubernetes migration (when justified, not before):** one `Deployment` per service, HPA on CPU + RPS, `PodDisruptionBudget minAvailable: 1`, default-deny `NetworkPolicy` with explicit allows, `ServiceMonitor` per service, Eureka replaced by DNS.
 
 ---

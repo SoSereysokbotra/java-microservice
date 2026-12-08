@@ -228,8 +228,8 @@ How §2 and §3 are realised for servlet services. Interpretations are marked wi
 | Resource layer (§3.2) | `OwnershipGuard.requireOwner(ownerId, caller, <404 code>, <not-found message>)`; refuses non-404 codes. |
 | Caller | `CurrentUser(id, role, tokenVersion)` as a controller parameter (anonymous → `401`) or `CurrentUsers.current()`. |
 | Errors | `401 INVALID_CREDENTIALS` + `WWW-Authenticate: Bearer`, `403 FORBIDDEN` (Q-28), both through the ADR-0019 dual envelope. |
-| CSRF | Synchronizer token disabled by design; SameSite cookies + gateway same-origin check (P0-T12) are the control. Debt: TD-009. |
-| Not yet (P1) | `ver` vs current `token_version` (`401 TOKEN_STALE`, AUTH-9), `jti` denylist on logout, gateway JWT pre-check (reactive; reuses `PlatformJwtDecoders.accessTokenValidator`). |
+| CSRF | Synchronizer token disabled by design; cookie-authenticated mutations require a same-origin `Origin` or `Referer` at the gateway, with SameSite cookie settings as defense in depth. The gateway check is covered by `GatewayRouteIT`; revalidate when cookie mutations ship in P1. |
+| Not yet (P1) | `ver` vs current `token_version` (`401 TOKEN_STALE`, AUTH-9), `jti` denylist on logout, enable/configure gateway JWT pre-check with the auth service. The P0 optional pre-check is RS256-pinned and tolerant: invalid tokens remain anonymous while legacy is upstream. |
 
 **Rule for service web advice:** a service's `@RestControllerAdvice` must not catch `AccessDeniedException` or `AuthenticationException` (for example via a catch-all `Exception` handler). If it does, `401`/`403` become `500`. Let them propagate to the security filter chain.
 

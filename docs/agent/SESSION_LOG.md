@@ -541,3 +541,25 @@
 - Pushed `feat/p0-platform-services-t11` with upstream tracking; `git push -u origin feat/p0-platform-services-t11` exited 0.
 - GitHub PR URL: `https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-platform-services-t11`.
 - Updated `HANDOFF.md` with the confirmed remote branch and next action.
+
+## S016 — 2026-12-08 — P0-T12 API gateway skeleton — Codex
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/ISSUES.md`, `docs/agent/BUGS.md`, `docs/agent/MISTAKES.md`, `docs/agent/TECH_DEBT.md`, `docs/agent/LESSONS_LEARNED.md`, `docs/agent/TRACEABILITY.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/phases/PHASE-P0.md`, `docs/architecture/SERVICE_CATALOG.md`, `docs/architecture/DATA_MODEL.md`, `docs/architecture/API_CONTRACT_STRATEGY.md`, `docs/architecture/SECURITY_ARCHITECTURE.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/architecture/OBSERVABILITY_AND_SLO.md`, `docs/quality/TEST_STRATEGY.md`, `docs/decisions/open-questions.md`, and `spring-boot-microservices-migration.md` gateway, security, §19–§23 references.
+**Claim:** P0-T12 on `feat/p0-gateway-t12`: gateway catch-all legacy route, CORS and same-origin guard, Redis rate limit, correlation ID, external `/internal/**` rejection and tolerant JWT pre-check.
+
+**Work done**
+- Added reactive Spring Cloud Gateway on port 8080, with a configurable catch-all legacy upstream.
+- Added CORS allowlist, credentialed requests, and same-origin checks for cookie-authenticated mutations. Client-supplied identity headers are stripped before optional RS256 JWT verification and trusted header injection.
+- Added generated/validated `X-Correlation-ID`, external `/internal` rejection, and shared Bucket4j/Lettuce Redis limit (300 per IP per 15 minutes) with the documented conservative per-instance fallback (20/minute) when Redis is unavailable.
+- Added gateway route/security/rate-limit integration tests and a Redis outage fallback unit test.
+- Documented gateway runtime settings and the same-origin security control; marked T12 and TD-009 implementation status.
+
+**Verification**
+- Baseline `mvnw.cmd -q verify` on JDK 24 — exit 0; 160 tests, 0 failures/errors/skips across 28 reports.
+- `mvnw.cmd -q -pl platform-services/gateway -am clean verify` — exit 0; 6 gateway tests green (5 integration, 1 unit).
+- One subsequent clean full run encountered a Testcontainers RabbitMQ startup timeout in `platform-messaging`. The isolated `mvnw.cmd -q -pl platform/platform-messaging -am verify` rerun passed.
+- Final `mvnw.cmd -q verify` — exit 0; 166 tests, 0 failures/errors/skips across 30 reports.
+- `git diff --check` — exit 0.
+
+**State on exit**
+- P0 remains `IN_PROGRESS` at 71%; P0-T12 complete; P0-T13 reference service end-to-end is next.
+- T12 changes are verified locally and awaiting commit/push/merge to `main`.
