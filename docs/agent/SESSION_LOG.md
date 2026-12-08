@@ -590,3 +590,8 @@
 **State on exit**
 - P0 remains `IN_PROGRESS` at 76%; P0-T13 complete; P0-T14 CI pipeline next. G0 is not met: CI, alert demonstration, rollback timing and other phase gate evidence remain open.
 - Verification-only reference container and the base dev stack are left running for the user.
+
+**S017 branch publication follow-up**
+- Committed the T13 outcome as `87e2952` (`P0/reference-service: prove request outbox and trace path (P0-T13)`) and pushed `feat/p0-reference-service-t13` to `origin`.
+- `gh auth status` reports no signed-in GitHub host, so PR creation and merge could not be completed. PR creation link: `https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-reference-service-t13`.
+- Per `AGENTS.md` §11 and ADR-0020, do not push directly to `main`. After the PR is merged, create `feat/p0-ci-t14` from latest `main` and begin P0-T14.

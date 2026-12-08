@@ -9,7 +9,7 @@
 | Current phase | `P0 — Foundation and Platform` |
 | Phase status | `IN_PROGRESS` — P0-T13 complete on `feat/p0-reference-service-t13`; G0 is not met |
 | Last completed task | P0-T13: opt-in reference service proves image build, health, gateway trace propagation, database write, and published outbox event |
-| Next exact action | Finish the T13 topic branch commit and merge it to `main`; then create `feat/p0-ci-t14` from latest `main`, read P0-T14 details, claim T14, and run the baseline before edits |
+| Next exact action | Create and merge the T13 PR (`https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-reference-service-t13`) after GitHub CLI authentication; then create `feat/p0-ci-t14` from latest `main`, read P0-T14 details, claim T14, and run the baseline before edits |
 
 ## 2. Verification status
 
@@ -60,7 +60,7 @@
 | Workspace | `D:\Java + Microservice` |
 | Java | Default PATH has Java 11; use JDK 24 at `C:\Program Files\Java\jdk-24` (project release is 21) |
 | Maven | `mvnw.cmd`; wrapper distribution cached under `%TEMP%\khmercraft-maven-cache` |
-| Git | Current branch `feat/p0-reference-service-t13`; T13 changes are uncommitted. GH CLI is not authenticated; previous `git push` operations succeeded. Never force-push. |
+| Git | Current branch `feat/p0-reference-service-t13` at `87e2952`, pushed to `origin`; no PR has been created. GH CLI is not authenticated (`gh auth status`); branch push succeeded. Never force-push or push directly to `main`. |
 | Docker | Docker Desktop reachable; project `khmercraft` infra and reference profile running |
 | Ports | Postgres 5432, Redis 6379, RabbitMQ 5672/15672, Mailpit 1025/8025, MinIO 9000/9001, reference service 8081; all host ports bound to `127.0.0.1` |
 | Local credentials | Only in ignored `deploy/compose/.env`; do not print or commit |
