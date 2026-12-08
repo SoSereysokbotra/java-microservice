@@ -7,9 +7,9 @@
 | Field | Value |
 |---|---|
 | Current phase | `P0 — Foundation and Platform` |
-| Phase status | `IN_PROGRESS` — P0-T12 complete (S016, 2026-12-08); current branch `feat/p0-gateway-t12`; commit/push/merge follow-up is the next exact action |
+| Phase status | `IN_PROGRESS` — P0-T12 complete and merged to `main` as `34faea4` (S016, 2026-12-08); the next task is P0-T13 |
 | Last completed task | P0-T12: reactive gateway skeleton, Redis rate limit, CORS/same-origin guard, correlation id, optional JWT pre-check |
-| Next exact action | Commit the verified T12 outcome on `feat/p0-gateway-t12`, push the branch, then fast-forward merge it to `main` per the user's standing instruction. P0-T13 follows from the merged main. |
+| Next exact action | Create `feat/p0-reference-service-t13` from merged `main`, read the P0-T13 acceptance details, claim T13, and run its baseline before editing. |
 
 ## 2. Verification status
 
@@ -43,7 +43,7 @@ No new decisions were required for T12. Existing Q-34, Q-35 and Q-36 remain open
 ## 5. Known broken / partial
 
 - No known build or test failure. An earlier full run hit a Testcontainers RabbitMQ startup timeout; the isolated messaging run and subsequent full reactor passed.
-- P0-T12 is complete locally but is not yet committed, pushed or merged.
+- P0-T12 is committed, pushed and fast-forward merged into `main` as `34faea4`.
 - P0 G0 remains open for remaining phase tasks and exit-gate evidence (reference service, CI/image path, end-to-end trace, alerts, rollback, etc.).
 - TD-009 implementation is in place; P1 must revalidate the guard against real cookie-authenticated mutations.
 
@@ -64,7 +64,8 @@ No new decisions were required for T12. Existing Q-34, Q-35 and Q-36 remain open
 | Workspace | `D:\Java + Microservice` |
 | Java | Default PATH has Java 11; use JDK 24 at `C:\Program Files\Java\jdk-24` (builds with Java release 21) |
 | Maven | `mvnw.cmd`; wrapper distribution cached under `%TEMP%\khmercraft-maven-cache` |
-| Git | Current branch `feat/p0-gateway-t12` from `main` at `2c28611`; commit identity configured; confirm remote auth before pushing |
+| Git | `main` tracks `origin/main` at `34faea4`; T12 branch tracks `origin/feat/p0-gateway-t12`; GH CLI is not authenticated, but git push works; commit identity configured |
 | Docker | Docker Desktop 29.5.2 / API 1.54 reachable |
 | Compose stack | Project `khmercraft`: Postgres :5432, Redis :6379, RabbitMQ :5672/:15672, Mailpit :1025/:8025, MinIO :9000/:9001 |
 | Local credentials | Infrastructure values stay only in ignored `deploy/compose/.env`; no seed credentials used |
+

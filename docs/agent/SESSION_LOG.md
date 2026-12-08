@@ -563,3 +563,7 @@
 **State on exit**
 - P0 remains `IN_PROGRESS` at 71%; P0-T12 complete; P0-T13 reference service end-to-end is next.
 - T12 changes are verified locally and awaiting commit/push/merge to `main`.
+
+**S016 merge follow-up**
+- `feat/p0-gateway-t12` was pushed successfully and fast-forward merged into `main` at `34faea4`; local `main` was fast-forwarded to `origin/main`.
+- Next task: P0-T13, reference service end-to-end. Start a new branch from merged `main`.
