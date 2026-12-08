@@ -1,6 +1,7 @@
 package dev.khmercraft.gateway.config;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
@@ -18,8 +19,12 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 public class GatewayConfiguration {
 
     @Bean
-    RouteLocator legacyRoute(RouteLocatorBuilder builder, LegacyUpstreamProperties upstream) {
+    RouteLocator legacyRoute(
+            RouteLocatorBuilder builder,
+            LegacyUpstreamProperties upstream,
+            @Value("${khmercraft.gateway.reference-uri:http://localhost:8081}") String referenceUri) {
         return builder.routes()
+                .route("reference-service", route -> route.path("/reference/**").uri(referenceUri))
                 .route("legacy-default", route -> route.path("/**").uri(upstream.getUri()))
                 .build();
     }

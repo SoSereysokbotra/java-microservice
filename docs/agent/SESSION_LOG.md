@@ -567,3 +567,31 @@
 **S016 merge follow-up**
 - `feat/p0-gateway-t12` was pushed successfully and fast-forward merged into `main` at `34faea4`; local `main` was fast-forwarded to `origin/main`.
 - Next task: P0-T13, reference service end-to-end. Start a new branch from merged `main`.
+
+## S017 — 2026-12-08 — P0-T13 reference service end to end — Codex
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/ISSUES.md`, `docs/agent/BUGS.md`, `docs/agent/MISTAKES.md`, `docs/agent/TECH_DEBT.md`, `docs/agent/LESSONS_LEARNED.md`, `docs/agent/TRACEABILITY.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/ops/database.md`, `docs/phases/PHASE-P0.md`, `docs/architecture/SERVICE_CATALOG.md`, `docs/architecture/DATA_MODEL.md`, `docs/architecture/API_CONTRACT_STRATEGY.md`, `docs/architecture/SECURITY_ARCHITECTURE.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/architecture/OBSERVABILITY_AND_SLO.md`, `docs/architecture/EVENT_AND_SAGA_DESIGN.md`, `docs/quality/TEST_STRATEGY.md`, `docs/quality/QUALITY_GATES.md`, `docs/decisions/open-questions.md`, `docs/decisions/ADR-0020-branch-and-commit-discipline.md`, and `spring-boot-microservices-migration.md` §§19–23.
+**Claim:** P0-T13 on `feat/p0-reference-service-t13`: verification-only reference service proving build, image, health, trace propagation and transactional outbox; add an explicit gateway route and preserve service-schema isolation.
+
+**Work done**
+- Added the reference-service reactor module, ping endpoint, dedicated schema migration, JSON logging, and a non-root Docker image. The ping transaction writes one row and one outbox event; the relay publishes it with trace context.
+- Added the opt-in `reference` Compose profile with loopback-only port binding, readiness probe, and distinct environment credential. Added a temporary reference database role with a four-connection cap; documented the budget and corrected the infrastructure doc to match.
+- Routed `/reference/**` through the gateway, explicitly enabled W3C propagation in gateway and service, and added a gateway propagation test. Extended `SchemaIsolationIT` for the temporary role/schema.
+- Built and ran the reference image. Verified its health and ping endpoint. A live gateway → reference container → PostgreSQL request returned the incoming W3C trace ID and the same trace ID was present in the published outbox event.
+- Q-33 remains answered: local development uses digest-pinned `pgsty/minio`; the third-party builder risk is documented.
+
+**Verification**
+- Baseline `mvnw.cmd -q verify` on JDK 24 before task edits — exit 0; 166 tests, 0 failures/errors/skips.
+- `mvnw.cmd -q -pl platform-services/reference-service -am '-Dit.test=ReferenceServiceIT' '-Dfailsafe.failIfNoSpecifiedTests=false' integration-test` — exit 0; 2 reference integration tests pass.
+- `mvnw.cmd -q verify` on JDK 24 with default forked test JVMs — exit 0; 169 tests, 0 failures/errors/skips across 31 reports. The retry with `-DforkCount=0` was unsuitable: it shared Tomcat's process-wide URL handler across modules and failed at reference-service startup; default fork isolation passed.
+- `docker compose -f deploy/compose/docker-compose.dev.yml --profile reference config --quiet` — exit 0.
+- Live stack check: all five infrastructure containers and `reference-service` report healthy; live gateway-to-service trace and outbox check passed.
+- `git diff --check` — exit 0.
+
+**State on exit**
+- P0 remains `IN_PROGRESS` at 76%; P0-T13 complete; P0-T14 CI pipeline next. G0 is not met: CI, alert demonstration, rollback timing and other phase gate evidence remain open.
+- Verification-only reference container and the base dev stack are left running for the user.
+
+**S017 branch publication follow-up**
+- Committed the T13 outcome as `87e2952` (`P0/reference-service: prove request outbox and trace path (P0-T13)`) and pushed `feat/p0-reference-service-t13` to `origin`.
+- `gh auth status` reports no signed-in GitHub host, so PR creation and merge could not be completed. PR creation link: `https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-reference-service-t13`.
+- Per `AGENTS.md` §11 and ADR-0020, do not push directly to `main`. After the PR is merged, create `feat/p0-ci-t14` from latest `main` and begin P0-T14.

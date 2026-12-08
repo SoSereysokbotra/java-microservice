@@ -21,7 +21,7 @@ Blast radius is every service using the shared PostgreSQL cluster. Treat any fai
 ## 3. First three checks (in order)
 
 1. **Primary health and limit** — `docker compose -f deploy/compose/docker-compose.dev.yml exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d khmercraft'`, then `SHOW max_connections;` in `psql`. Expected local values: accepting connections and `100`.
-2. **Role allocation** — run the query below. Every `svc_*` role should show a connection limit of `4`; total service capacity is at most `19 × 4 = 76`.
+2. **Role allocation** — run the query below. Every `svc_*` role should show a connection limit of `4`; the 19 product roles use at most 76 connections, plus four for the P0-only reference harness when its Compose profile is active.
 3. **Current use** — run the activity query below. Identify the service role and whether its sessions are active or idle before taking action.
 
 ```sql
@@ -61,12 +61,14 @@ Expected result: command exits `0`; all service roles can connect to their match
 
 ### Connection budget
 
-The local Compose configuration pins `max_connections=100`. Reserve 20% (20 connections) for PostgreSQL administration, migrations, health checks, and recovery. The remaining application budget is 80. Nineteen service roles capped at four connections each use at most 76, leaving four additional slots beyond the 20-connection reserve:
+The local Compose configuration pins `max_connections=100`. Reserve 20% (20 connections) for PostgreSQL administration, migrations, health checks, and recovery. The remaining application budget is 80. The 19 product service roles capped at four connections each use at most 76. When the P0-only reference profile is active, its temporary role uses the remaining four slots:
 
 ```text
 100 max_connections − 20 reserved = 80 application budget
-19 service roles × 4 connections = 76 maximum service connections
-100 − 76 = 24 connections remaining (20 reserved + 4 extra headroom)
+19 product service roles × 4 connections = 76
+P0 reference role × 4 connections = 4 (only while the reference profile is active)
+Maximum with reference profile = 80 application connections
+100 − 80 = 20 reserved connections
 ```
 
 Do not raise a role cap or add a database-using service without recalculating this sum. PostgreSQL superuser sessions are not constrained by per-role limits, so protect the bootstrap credential and account for operational sessions within the reserve.

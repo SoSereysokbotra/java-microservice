@@ -42,7 +42,9 @@ class GatewayRouteIT {
                 LEGACY_REQUESTS.incrementAndGet();
                 String correlation = request.requestHeaders().get("X-Correlation-ID");
                 String userId = request.requestHeaders().get("X-User-Id");
-                String body = request.uri() + "|" + correlation + "|" + (userId == null ? "<missing>" : userId);
+                String traceparent = request.requestHeaders().get("traceparent");
+                String body = request.uri() + "|" + correlation + "|" + (userId == null ? "<missing>" : userId)
+                        + "|" + (traceparent == null ? "<missing>" : traceparent);
                 return response.sendString(reactor.core.publisher.Mono.just(body));
             })
             .bindNow();
@@ -63,6 +65,7 @@ class GatewayRouteIT {
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.data.redis.password", () -> REDIS_PASSWORD);
         registry.add("khmercraft.gateway.legacy.uri", () -> "http://127.0.0.1:" + LEGACY.port());
+        registry.add("khmercraft.gateway.reference-uri", () -> "http://127.0.0.1:" + LEGACY.port());
     }
 
     @BeforeEach
@@ -103,6 +106,20 @@ class GatewayRouteIT {
                 .expectHeader().value("X-Correlation-ID", value -> assertThat(UUID.fromString(value)).isNotNull())
                 .expectBody(String.class)
                 .value(body -> assertThat(body).contains("/legacy-probe|").endsWith("|<missing>"));
+    }
+
+    @Test
+    void sendsReferenceRequestsThroughTheGatewayAndPropagatesW3cTraceContext() {
+        String traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+
+        webTestClient.post()
+                .uri("/reference/ping")
+                .header("traceparent", traceparent)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> assertThat(body)
+                        .contains("/reference/ping", "|00-4bf92f3577b34da6a3ce929d0e0e4736-"));
     }
 
     @Test
