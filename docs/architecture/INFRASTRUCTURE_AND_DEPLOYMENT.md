@@ -38,7 +38,9 @@ Every container has a health check (`--wait` blocks until all are healthy) and e
 
 Services run **from the IDE**, not in containers, during development: hot reload and debugger attachment matter more than parity, which the integration tests provide. One command must bring up every dependency; a clean checkout passes `./mvnw -q verify` with only Docker running (spec §23.6). `verify` runs unit tests (Surefire, `*Test`) and Testcontainers integration tests (Failsafe, `*IT`, enabled in the root POM since P0-T6).
 
-The Eureka discovery server runs standalone on port `8761`; it does not register itself or query a peer registry. Its health endpoint is `/actuator/health`, and the registry API is `/eureka/**`. Keep the registry reachable only from the private service network in shared environments.
+The Eureka discovery server runs standalone on port `8761`; it does not register itself or query a peer registry. Both control-plane apps use graceful shutdown and expose liveness/readiness probes. Eureka's health endpoint is `/actuator/health`, and the registry API is `/eureka/**`. Keep the registry reachable only from the private service network in shared environments.
+
+The Config Server listens on port `8888` and uses the Spring Cloud Config Git backend. `CONFIG_REPO_URI` is required, `CONFIG_REPO_SEARCH_PATHS` defaults to `.`, and remote repositories are cloned during startup so an invalid or unavailable remote fails fast. A local `file:` URI points directly to the existing workspace Git repository. Local development sets `deploy/config-repo` as the search path; shared environments may use a separate read-only configuration repository. The accepted file layout and local command are documented in [`../../deploy/config-repo/README.md`](../../deploy/config-repo/README.md). Store only non-secret values in Git, and expose the Config Server only on the private service network. Its Git repository health indicator remains enabled; the Config Client health probe is disabled on this server because it does not load configuration from another Config Server.
 
 Java 21 (Temurin) is mandatory; the committed Maven wrapper is the only build entry point.
 
@@ -126,6 +128,7 @@ Release tag
 ## 7. Configuration and secrets
 
 - Non-secret configuration: Config Server (Git) or ConfigMap, keyed by `spring.application.name` + profile.
+- Config Server's local port is `8888`; `CONFIG_REPO_URI` selects its Git backend and is required. `CONFIG_REPO_SEARCH_PATHS` defaults to the repository root for external config repositories; local development uses `deploy/config-repo` in the workspace.
 - Secrets: secret manager → environment variables or mounted files. Never in Git, images, or logs.
 - A missing required value for a security-sensitive setting fails startup (A-17); no silent defaults.
 - Rotation: JWT keys 90 d, DB credentials 90 d, gateway/provider keys 30 d, always with an overlap window.

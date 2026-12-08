@@ -55,7 +55,7 @@ No domain tables, no auth, no product endpoints, no seed catalogue beyond what t
 | [x] P0-T8 | `platform-test`: container base class, JWT factory, fixtures | Done (S012): singleton Postgres/RabbitMQ/Redis containers with a random-port Spring Boot base; RS256 test tokens use the platform decoder and claim checks; UUIDv7 BUYER/SELLER/ADMIN fixture builders; reusable ArchUnit layer checks; Maven Enforcer bans H2 transitively |
 | [x] P0-T9 | `deploy/compose/docker-compose.dev.yml` with all infrastructure | Health checks on every container. Done (S009): Postgres 17, Redis 7.4 (auth), RabbitMQ 4.1, Mailpit, MinIO (`pgsty/minio`, digest-pinned, Q-33) all healthy via `up --wait`; OpenSearch behind `--profile search`. Ports on 127.0.0.1; credentials from gitignored `.env` |
 | [x] P0-T10 | Postgres init: schemas, roles, grants, extension list | Done (S011): 19 service schemas and login roles with no cross-schema grants, `pg_trgm`, per-role 4-connection limit; `SchemaIsolationIT` green; connection budget documented in `docs/ops/database.md` |
-| P0-T11 | `discovery-server` and `config-server` running | Config repo layout documented |
+| [x] P0-T11 | `discovery-server` and `config-server` running | Done (S015): standalone Eureka and Git-backed Config Server; graceful shutdown and liveness/readiness probes; registry/config retrieval integration tests pass; config repository layout and secret boundaries documented |
 | P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | `/internal/**` returns 404 externally |
 | P0-T13 | Reference service end to end | Health, one endpoint, one outbox event, one trace |
 | P0-T14 | CI pipeline with path filters and all gates | Fails on coverage threshold breach |
