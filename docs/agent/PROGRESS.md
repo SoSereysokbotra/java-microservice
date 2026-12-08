@@ -15,7 +15,7 @@
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
-| Blocking issues | ISS-012 / Q-37: T14 PR image scan has unresolved high/critical findings under the mandated Spring Boot 3.5.x baseline. Netty is patched locally in `4f88301` and awaits push plus rescan; the two Spring Framework advisories need Boot 4 and stay unresolved per Q-37. Keep the PR unmerged |
+| Blocking issues | ISS-012 / Q-37: T14 PR image scan has unresolved high/critical findings under the mandated Spring Boot 3.5.x baseline. Netty is patched and pushed (`f1fccdd`); the remaining findings are expected to be the two Spring Framework advisories that need Boot 4, still unresolved per Q-37. Keep the PR unmerged |
 
 ---
 
@@ -25,7 +25,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 76 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09: T14 local Maven gates passed with the Netty override (169 tests, 0 failures/errors/skips); PR #3 image scan blocks merge (ISS-012 / Q-37) |
+| P0 | Foundation and platform | IN_PROGRESS | 76 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09: T14 local Maven gates passed with the Netty override (169 tests, 0 failures/errors/skips); PR #3 run 48117207693 at `f1fccdd` passed all checks except the fail-closed image scan (ISS-012 / Q-37) |
 | P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
