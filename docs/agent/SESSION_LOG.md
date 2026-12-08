@@ -661,6 +661,7 @@
 - CI run 48117207693 at `f1fccdd`: Dependency review, OpenAPI/AsyncAPI validation, build+tests+coverage+static analysis, path selection, Gitleaks, and changed-file whitespace all passed. The reference image built and the non-root assertion passed; only "Fail on high or critical image vulnerabilities" failed, after 37 s, which is the fail-closed behaviour the gate is designed to show.
 - The finding table could not be read: the Trivy step writes a stdout table, `/actions/jobs/{id}/logs` returns 403 ("Must have admin rights to Repository"), no SARIF artifact is uploaded, and reproducing the scan locally was blocked because it requires pulling the third-party `aquasec/trivy` image.
 - Expected, but not observed: the remaining findings should be exactly `CVE-2026-47884` and `CVE-2026-47890` on `spring-webmvc` 6.2.19, since `netty-codec` 4.1.139 ≥ 4.1.136 and `netty-handler` 4.1.139 ≥ 4.1.137 and the OS packages were already clean at `de53f73`. Confirm from the run page before treating it as fact.
+- Pushed `1a4083a` (this record) and observed run 48118566840: conclusion `failure`, all jobs green except the image scan. The docs-only change did not skip the image gate, so the selector cannot mask the finding.
 
 **State on exit**
 - P0 stays `IN_PROGRESS` at 76%; T14 remains blocked by ISS-012. Local commit `4f88301` awaits a human push, after which the PR #3 Trivy job decides whether only the two Spring Framework advisories remain.

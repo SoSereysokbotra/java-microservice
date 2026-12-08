@@ -22,6 +22,7 @@
 | `git diff --check` | Clean |
 | `git push origin feat/p0-ci-t14` | Pushed `de53f73..f1fccdd` once the request named the branch; two earlier attempts were refused by the session permission policy |
 | GitHub PR #3 at `f1fccdd` (run 48117207693) | Dependency review, OpenAPI/AsyncAPI validation, build+tests+coverage+static analysis, path selection, Gitleaks, and changed-file whitespace: all `success`. Reference image built and the non-root assertion passed; the "Fail on high or critical image vulnerabilities" step failed as designed (37 s), so the scan is still red |
+| GitHub PR #3 at `1a4083a` (run 48118566840, docs-only) | Same picture: run conclusion `failure`, everything green except the image scan. Confirms the docs-only path does not skip the image gate |
 | Trivy finding table at `f1fccdd` | **Not observable from here.** The scan writes a stdout table, job logs need repository admin rights (`/actions/jobs/{id}/logs` → 403), and no SARIF artifact is uploaded. A local reproduction was blocked because it needs the third-party `aquasec/trivy` image |
 
 ## 3. Files touched
