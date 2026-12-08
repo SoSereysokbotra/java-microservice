@@ -536,3 +536,8 @@
 **S015 final verification follow-up (appended)**
 - After adding graceful shutdown and explicit liveness/readiness assertions, reran `mvnw.cmd -q verify` on JDK 24 — exit 0; 160 tests, 0 failures/errors/skips across 28 Surefire/Failsafe reports.
 - `git diff --check` — exit 0 before the final test run.
+
+**S015 push follow-up (appended)**
+- Pushed `feat/p0-platform-services-t11` with upstream tracking; `git push -u origin feat/p0-platform-services-t11` exited 0.
+- GitHub PR URL: `https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-platform-services-t11`.
+- Updated `HANDOFF.md` with the confirmed remote branch and next action.

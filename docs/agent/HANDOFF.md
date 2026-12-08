@@ -9,7 +9,7 @@
 | Current phase | `P0 — Foundation and Platform` |
 | Phase status | `IN_PROGRESS` — P0-T11 completed by Codex S015 (2026-12-08); working on `feat/p0-platform-services-t11` |
 | Last completed task | P0-T11: standalone Eureka registry, Git-backed Config Server, config repository layout and integration coverage |
-| Next exact action | Start P0-T12 in `platform-services/gateway`; implement the `/internal/**` external rejection first, then the phase’s routes/CORS/rate-limit/correlation requirements. |
+| Next exact action | Open [the P0-T11 PR](https://github.com/SoSereysokbotra/java-microservice/pull/new/feat/p0-platform-services-t11) to `main`; after merge, start P0-T12 in `platform-services/gateway`. |
 
 ## 2. Verification status
 
@@ -51,7 +51,7 @@ Q-34 (schema/role identifiers), Q-35 (four-connection role cap), and Q-36 (Confi
 
 ## 5. Known broken / partial
 
-- Workspace import PR #1 is merged to `main` (`05ab9f8`); local `main` is up to date. Current P0-T11 branch is local and has not been pushed yet.
+- Workspace import PR #1 is merged to `main` (`05ab9f8`); P0-T11 is committed and pushed on `feat/p0-platform-services-t11`, awaiting its PR review/merge.
 - P0 G0 remains open: application JSON log output in a running service, CI/image path, end-to-end trace, alert firing, timed rollback, and gateway rate-limit evidence are still outstanding.
 - Existing tracked debt remains: traceability is not feature-verified (TD-001); gateway same-origin CSRF is P0-T12 work (TD-009); AsyncAPI schemas and producer tests remain TD-010.
 - No known build or test failure.
@@ -73,7 +73,7 @@ Q-34 (schema/role identifiers), Q-35 (four-connection role cap), and Q-36 (Confi
 | Workspace | `D:\Java + Microservice` |
 | Java | Default PATH has Java 11; use JDK 24 at `C:\Program Files\Java\jdk-24` (builds with Java release 21) |
 | Maven | `mvnw.cmd`; Maven wrapper distribution cached under `%TEMP%\khmercraft-maven-cache` |
-| Git | `main` tracks merged `origin/main`; current branch `feat/p0-platform-services-t11`; commit identity configured |
+| Git | `main` tracks merged `origin/main`; current branch `feat/p0-platform-services-t11` tracks `origin/feat/p0-platform-services-t11`; commit identity configured |
 | Docker | Docker Desktop 29.5.2 / API 1.54 reachable; Testcontainers cleanup completed |
 | Compose stack | Running as project `khmercraft`: Postgres :5432, Redis :6379, RabbitMQ :5672/:15672, Mailpit :1025/:8025, MinIO :9000/:9001; healthy, loopback only |
 | Compose credentials | Distinct role passwords and infrastructure credentials are in ignored `deploy/compose/.env`; never put values in tracked files or logs |
