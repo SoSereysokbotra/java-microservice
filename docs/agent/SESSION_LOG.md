@@ -629,3 +629,9 @@
 - User answered Q-37 on 2026-12-08: keep the normative Spring Boot 3.5 baseline and leave PR #3 blocked. No Boot major-version change or scan suppression is authorized.
 - Latest PR head `7a31fcf96b8dc52d69c140212d0f6b702eb85a82`: Maven, contracts, dependency review, secrets, selector, and whitespace jobs passed; Trivy failed on the same image findings. Remote Maven completed green with 169 tests, 0 failures/errors/skips.
 - T14 remains blocked in `PROGRESS.md` at P0 76%. Do not begin T15 until T14 is resolved and merged, per the user's branch sequence.
+
+**ISS-012 remediation update (2026-12-08)**
+- Kept Spring Boot 3.5.16 as directed. Updated compatible library patch lines in `pom.xml`: Jackson 2.21.8, pgJDBC 42.7.15, RabbitMQ Java client 5.36.0, Tomcat 10.1.61. Added `apt-get upgrade` to the reference image build so Ubuntu security updates are applied before Trivy scans it.
+- `mvnw.cmd -q verify` on JDK 24 — exit 0; 169 tests, 0 failures/errors/skips across 31 reports. JaCoCo, Checkstyle, and SpotBugs pass.
+- `docker build --pull --file platform-services/reference-service/Dockerfile --tag khmercraft/reference-service:t14-patched .` — exit 0. `docker image inspect --format '{{.Config.User}}' khmercraft/reference-service:t14-patched` returned `spring:spring`.
+- New scan result is pending until this change is pushed and PR #3 reruns. Keep PR #3 blocked if Trivy still finds unresolved high/critical issues; Spring's Boot 3.5 line remains unchanged per Q-37.

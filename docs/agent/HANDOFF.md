@@ -1,6 +1,6 @@
 # Handoff
 
-> **Status:** LIVE — rewritten at the end of every session. Snapshot after user decision Q-37.
+> **Status:** LIVE — rewritten at the end of every session. Snapshot after compatible dependency patch updates.
 
 ## 1. Phase state
 
@@ -9,13 +9,15 @@
 | Current phase | `P0 — Foundation and Platform` |
 | Phase status | `IN_PROGRESS`; P0-T14 is blocked by ISS-012 on `feat/p0-ci-t14`; G0 is not met |
 | Last completed task | P0-T13: reference service end-to-end harness, merged to `main` |
-| Next exact action | Keep PR #3 open and unmerged while Trivy reports high/critical findings. The user chose to retain Boot 3.5 (Q-37); apply compatible supported patches only, rerun `mvnw.cmd -q verify`, rebuild and scan the reference image, and require all PR checks green before squash-merge. Start P0-T15 from latest `main` only after that merge. |
+| Next exact action | Commit and push the compatible dependency and OS package updates already verified locally; wait for PR #3's Maven and Trivy jobs. Keep PR #3 open and unmerged if the scan remains red. The user chose to retain Boot 3.5 (Q-37). Start P0-T15 from latest `main` only after T14 passes and merges. |
 
 ## 2. Verification status
 
 | Command / check | Actual result |
 |---|---|
 | `mvnw.cmd -q verify` on JDK 24 | Exit 0; 169 tests, 0 failures/errors/skips across 31 reports; JaCoCo, Checkstyle, SpotBugs passed |
+| `docker build --pull --file platform-services/reference-service/Dockerfile --tag khmercraft/reference-service:t14-patched .` | Exit 0; image built successfully |
+| `docker image inspect --format '{{.Config.User}}' khmercraft/reference-service:t14-patched` | `spring:spring` |
 | `bash -n scripts/ci/select-maven-projects.sh scripts/ci/verify-contracts.sh` | Passed |
 | `scripts/ci/verify-contracts.sh HEAD HEAD` | Passed; no OpenAPI or AsyncAPI contracts are defined in P0 |
 | CI YAML parse with PyYAML 6.0.3 | Passed |
@@ -24,7 +26,7 @@
 | GitHub PR #3, contracts, secret scan, path selection, whitespace | Passed |
 | GitHub PR #3, first Trivy scan | Failed as designed: 16 high OS findings and 11 high + 7 critical Java findings |
 | GitHub PR #3, dependency review | First attempt failed because dependency graph was disabled. Repository dependency graph and vulnerability alerts were enabled; rerun passed. |
-| GitHub PR #3 at commit `7a31fcf` | Maven and all other checks passed; Trivy image scan failed on high/critical findings. |
+| GitHub PR #3 at commit `7a31fcf` | Maven and all other checks passed; Trivy image scan failed on high/critical findings. The compatible dependency and OS-package updates are not pushed yet. |
 
 ## 3. Files touched
 

@@ -6,6 +6,7 @@ RUN mvn -B -ntp -pl platform-services/reference-service -am package -DskipTests
 FROM eclipse-temurin:21.0.8_9-jre
 WORKDIR /app
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install --no-install-recommends -y curl \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system spring \

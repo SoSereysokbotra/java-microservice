@@ -119,6 +119,8 @@ Release tag
 
 **P0 CI implementation:** `.github/workflows/ci.yml` runs on pull requests to `main`, pushes to `main`, and manual dispatch. `scripts/ci/select-maven-projects.sh` runs the full reactor for root/build/shared-platform/infra/contract changes, selects an application module with Maven `-am` for service-local changes, and skips Java work for documentation-only changes. The Java job uses JDK 21 and `./mvnw verify`; Maven enforces the platform rules, Checkstyle, SpotBugs, and JaCoCo thresholds. Pull requests also run GitHub dependency review (fail on high or critical), OpenAPI lint and breaking-change comparison, AsyncAPI validation, and Gitleaks. The repository dependency graph must be enabled for dependency review to run. The reference-service path builds a local non-root image and fails Trivy scans on high or critical findings. The workflow only builds images; publishing, signing, and deployment need separately configured environments and credentials. PR #3's first Trivy run found unresolved findings and is tracked as ISS-012 / Q-37; the fail-closed scan remains in place.
 
+The reference image upgrades Ubuntu packages during its build. The root POM sets compatible patch versions for Jackson, pgJDBC, RabbitMQ's Java client, and Tomcat above the initial Boot 3.5.16 BOM defaults. These compatible updates followed the first T14 Trivy report; their scan result is not yet known. Spring Framework remains on the required Boot 3.5.x line per Q-37.
+
 ---
 
 ## 6. Database operations
