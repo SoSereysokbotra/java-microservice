@@ -1,0 +1,46 @@
+# Issues Register
+
+> **Status:** LIVE · **Owner:** current agent · **Rule:** an issue is a blocker, a dependency problem, a risk or a specification gap. Log it the moment it is discovered — the same session, never "later".
+> **Not for:** defects in code (→ [`BUGS.md`](BUGS.md)), agent process errors (→ [`MISTAKES.md`](MISTAKES.md)), accepted shortcuts (→ [`TECH_DEBT.md`](TECH_DEBT.md)).
+
+---
+
+## 1. Entry format
+
+| Field | Meaning |
+|---|---|
+| **ID** | `ISS-nnn`, stable, never reused |
+| **Severity** | `BLOCKER` (work cannot proceed), `HIGH` (a gate cannot pass), `MEDIUM` (workaround exists), `LOW` (note) |
+| **Type** | `ENV`, `DEPENDENCY`, `SPEC-GAP`, `PROCESS`, `RISK` |
+| **State** | `OPEN`, `MITIGATED` (workaround applied, root cause open), `CLOSED` |
+
+A `BLOCKER` must be visible in `PROGRESS.md` §6 as well. Closing an issue requires the evidence line to be filled in — "fixed" without evidence is not a close.
+
+---
+
+## 2. Open issues
+
+| ID | Sev | Type | Issue | Impact | Mitigation / next action | Ref | State |
+|---|---|---|---|---|---|---|---|
+| ISS-001 | MEDIUM | ENV | The default `java` is Temurin 11; JDK 24 is also installed. The POM's Enforcer accepts 21+, and P0-T3 source/tests compile with `maven.compiler.release` set to 21. | JDK 21 remains the documented CI runtime; use JDK 24 locally only as the verified compatible fallback. | Keep Java 21 in CI; local build may use `C:\Program Files\Java\jdk-24`. Exact JDK 21 is not installed. | `INFRASTRUCTURE_AND_DEPLOYMENT.md` §2; P0-T3 verification in `SESSION_LOG.md` S005 | MITIGATED |
+| ISS-002 | HIGH | ENV | Docker CLI and Compose v2 are installed, but Docker engine access fails with permission denied on `npipe:////./pipe/docker_engine`. | Integration tests and the compose startup gate cannot run in this session. | Retry when the Docker engine is available to this user/session; report compose and integration gates as unverified until then. **2026-12-07 (S008):** engine reachable (Docker Desktop 29.5.2, API 1.54); Testcontainers 1.20.4 ITs run under `./mvnw verify`. Reopen if access is lost again. | `QUALITY_GATES.md` §2 | MITIGATED |
+| ISS-003 | MEDIUM | DEPENDENCY | `spring-boot-microservices-migration.md` §22.1 states the P12 exit criteria need `ADMIN-1…ADMIN-8`, but §22.2 defines only `ADMIN-1…ADMIN-7`. | An agent could block P12 waiting for a test id that does not exist. | Spec §22.2 (the test catalog) is authoritative: **seven** ids. Resolved as Q-23. | `open-questions.md` Q-23 | MITIGATED |
+| ISS-004 | MEDIUM | SPEC-GAP | `POST /auth/register-seller` is an auth-service endpoint that must produce a store, but `A-5` forbids auth-service writing store data, and `store-service` does not exist until P3. | P1 cannot satisfy the "store created" half of `AUTH-12` without a boundary violation. | auth-service creates the `SELLER` user and emits `user.registered.v1` with a seller intent; `store-service` consumes it to create the draft store from P3. G1 asserts the P1 half; the store half is re-asserted in P3. See Q-26. | `PHASE-P1.md` §2.5 | MITIGATED |
+| ISS-005 | LOW | SPEC-GAP | §22.1 lists the P10 exit criteria as `PROMO-1…PROMO-8`, while §22.2 defines eleven promotion ids (`PROMO-9…11` cover seller discounts, which are in P10's scope). | Exit criteria could be read as excluding discount coverage. | Treat `PROMO-1…PROMO-11` as in scope for P10. Resolved as Q-24. | `open-questions.md` Q-24 | MITIGATED |
+| ISS-006 | LOW | SPEC-GAP | `SEC-2` expects `429` at "61 requests/min" on login, while §8.6 sets the login limit at **5 / 15 min** per IP+email. Both cannot be tested as written. | An agent may write an unsatisfiable or trivially passing test. | Implement §8.6 verbatim; assert `429` on the first request beyond the documented limit; record the numeric conflict as Q-25. | `open-questions.md` Q-25 | MITIGATED |
+| ISS-007 | LOW | RISK | Nineteen services on a single VM (D9) share one PostgreSQL cluster; a noisy service can consume connections or IOPS for everyone. | Cascading latency; checkout degradation. | P0-T10 caps each service role at 4 connections (76 total vs 80 budget) and verifies isolation; IOPS remains a monitored risk, with statement timeouts and analytics replica owned by later service work. | `ENGINEERING_STANDARDS.md` §11; `SchemaIsolationIT`; `docs/ops/database.md` | MITIGATED |
+| ISS-010 | MEDIUM | DEPENDENCY | The spec's local object store image (`minio/minio`) no longer exists on Docker Hub, and `quay.io/minio/minio` tags are gone: upstream MinIO stopped publishing community images. Remaining options are a third-party MinIO rebuild (`pgsty/minio`) or another S3-compatible server (`rustfs/rustfs`). Pulling the third-party image was refused by the session permission check pending a human decision. | P0-T9 and the G0 item "compose brings up every dependency" cannot be fully met; `media-service` (P7) has no local object store. | Compose ships without object storage; decision recorded as Q-33. Nothing before P7 uses object storage. | `open-questions.md` Q-33 | MITIGATED — user chose `pgsty/minio` (digest-pinned); running and healthy in compose (S009). Residual risk: third-party builder; watch for new releases. |
+| ISS-011 | LOW | DEPENDENCY | `RUNBOOK_INDEX.md` listed `database.md`, but the referenced runbook file was missing; P0-T10 also requires connection-budget arithmetic to be documented there. | Runbook structure was indexed without creating the corresponding file. | Created `docs/ops/database.md` with the enforced connection budget and role/schema bootstrap recovery procedure. | `RUNBOOK_INDEX.md` §1; `PHASE-P0.md` §2.1; `docs/ops/database.md` | CLOSED |
+
+---
+
+## 3. Closed issues
+
+| ID | Closed on | Resolution | Evidence |
+|---|---|---|---|
+| ISS-008 | P0 planning (audit) | Seven registers and two ops documents were referenced throughout the document set but never created; `SESSION_LOG` S000 claimed they were seeded. | Files now exist; see `SESSION_LOG.md` S001 and `BUGS.md` DOC-001. |
+| ISS-009 | P0 planning (audit) | `docs/README.md` claimed seventeen standalone ADR files; only `ADR-0017…0019` exist, with `ADR-0001…0016` recorded inline in `ADR-INDEX.md`. | `docs/README.md` §2.3 and §4 corrected. |
+
+---
+
+*An issue that is closed without an evidence line is reopened by the next reviewer. This register is the project's risk memory.*

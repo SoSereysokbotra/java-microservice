@@ -1,0 +1,214 @@
+# Data Model and Data Ownership
+
+> **Status:** ACTIVE · **Owner:** Architecture · **Last reviewed:** P0 planning
+> **Source DDL:** spec §6.2 (core), §21 (addendum, corrections, shared tables) · Normative on conflict: spec §19–§23
+> **Rule:** this document records **ownership, conventions and constraint intent**. The physical DDL lives in spec §6.2 + §21 and is materialised per service in Flyway migrations. It is never duplicated here, because duplicated DDL drifts.
+
+---
+
+## 1. Data ownership: the one rule that matters
+
+**A service owns its data and is the only writer of it.** No cross-schema query, no shared entities, no cross-service foreign keys, no shared database user (AR-1, spec §3.6).
+
+When a service needs another's data it has exactly three options:
+
+| Option | When | Example |
+|---|---|---|
+| **Internal API** | a user is waiting and the value must be current | order-service reads cart lines at checkout; catalog price/stock authority |
+| **Event + read model** | eventual consistency is acceptable | catalog keeps `store_name` in sync from `store.updated.v1` |
+| **Immutable snapshot** | history must not change | order lines copy name/price/image at purchase; payout lines copy store name, commission rate and account |
+
+Anything else is a boundary violation, even if it is "just a join for a report".
+
+---
+
+## 2. Ownership matrix
+
+| Data | Owner (writer) | Readers | Access path |
+|---|---|---|---|
+| Identity, credentials, roles, `token_version` | auth | all | JWT claims + `/internal/users/{id}` |
+| Addresses, wishlist | auth | order (read at checkout, optional) | internal API |
+| Store profile, appearance, categories, collections, warehouses, hours | store | catalog, order, payout, promotion, admin | `/internal/stores/{id}` + `store.*` events |
+| Product, price, stock, `sold_count`, taxonomy | catalog | cart, order, payment, promotion, admin, search | `/internal/products/batch`, `/internal/stock/*` + `product.*`, `stock.*` |
+| Cart | cart | order | `/internal/carts/{userId}` |
+| Order, order lines, delivery snapshot, history | order | payment, payout, review, admin, analytics, notification | `/internal/orders/{id}` + `order.*` |
+| Payment intent, attempt, transaction, refund | payment | order, payout, promotion, admin | `payment.*` events + `/internal/payments/{id}` |
+| Rating aggregates (product, store) | review (computes) | catalog, store, search | `review.aggregate.updated.v1` |
+| Payout account, ledger, payout | payout | admin, store, notification | admin API + `payout.*` events |
+| Slide, campaign, discount | promotion | gateway/home, admin | public API + `slide.*` |
+| Notification, email log | notification | seller/admin UI | API |
+| Support case, message, dispute | support | admin, seller/buyer UI | API + `support.*` |
+| Media asset, variants | media | catalog, store, review | `/internal/media/{id}` + `media.ready.v1` |
+| Analytics facts and rollups | analytics | admin/seller dashboards | read-only API |
+| Audit log, settings | admin | admin UI | API |
+
+**Snapshots are intentional and immutable.** Re-pricing an order line from today's catalog, or relabelling a historical payout with a new commission rate, is a data-integrity defect, not a feature.
+
+---
+
+## 3. Conventions (apply to every table)
+
+| Concern | Rule |
+|---|---|
+| Primary key | `UUID` (UUIDv7, generated in the application via `platform-common IdGenerator`) |
+| Legacy traceability | `legacy_id VARCHAR(24) UNIQUE NULL` on migrated tables; dropped after cutover |
+| Audit columns | `created_at`, `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()`); `created_by`/`updated_by` where the actor matters |
+| Optimistic locking | `version BIGINT NOT NULL DEFAULT 0` on mutable aggregates (order, store, product, shift, payout) |
+| Soft delete | status columns (`ARCHIVED`, `SUSPENDED`, `CANCELLED`) rather than `deleted_at`, except `media_assets.deleted_at` |
+| Money | `NUMERIC(14,2)`; `BigDecimal`; `HALF_UP` at the boundaries BR-01 defines; optional `*_minor BIGINT` on payment/payout records |
+| Enums | `VARCHAR` + `CHECK` constraint using the exact spec §19.2 values (renaming a value is a breaking change) |
+| JSON | `JSONB` for provider payloads, appearance, settings — always mapped to a validated DTO, never parsed ad hoc |
+| Time | `TIMESTAMPTZ`, UTC; rendered `Asia/Phnom_Penh` |
+| Naming | plural `snake_case` tables; `ix_`/`uq_`/`ck_`/`fk_` constraint prefixes |
+| Tenancy | every tenant-scoped table carries `store_id` or `buyer_id` with an index that supports the ownership check |
+| Money-bearing tables | never deleted; reversed with a status and a compensating row |
+
+---
+
+## 4. Tables by service (index into the spec)
+
+The physical schema is defined once, in the specification. Use this map to find it.
+
+| Service | Tables | Spec location |
+|---|---|---|
+| auth | `users`, `refresh_tokens`, `password_reset_tokens`, `email_verification_codes`, `user_addresses`, `wishlist_items`, `oauth_accounts` | §6.2 auth-service |
+| store | `stores`, `seller_applications`, `store_categories`, `store_subcategories`, `store_collections`, `store_collection_products`, `warehouses` | §6.2 store-service |
+| store | `store_hours` | §21.8 |
+| store | `store_followers` — **not created in v1**, no follow feature exists (Q-07) | §21.8 |
+| catalog | `categories`, `products`, `product_images`, `product_variants`, `inventory_reservations` (optional) | §6.2 catalog-service |
+| cart | `carts`, `cart_items` | §6.2 cart-service |
+| order | `orders`, `order_items`, `delivery_info`, `order_status_history`, `order_sagas` (optional), `processed_events` | §6.2 order-service |
+| payment | `payment_intents`, `payment_attempts`, `payway_transactions`, `refunds`, `subscription_payments`, `plan_prices`, `pos_khqr_transactions` | §6.2 payment-service |
+| payout | `payout_accounts`, `platform_settings`, `payable_ledger`, `seller_payouts`, `payout_lines` | §6.2 payout-service + §21.1 correction |
+| review | `reviews`, `review_images` (v1). `review_replies` / `review_flags` are **not created** in v1 — see Q-06; a single `seller_response` column carries replies | §6.2 review-service |
+| promotion | `promotion_campaigns`, `promotion_slides`, `discounts` | §6.2 + §21.8 |
+| pos | `pos_registers`, `pos_shifts` | §6.2 |
+| pos | `pos_orders`, `pos_order_lines`, `pos_cash_movements`, `pos_refunds`, `pos_refund_lines` | §21.4 |
+| support | `support_cases`, `support_messages` + `buyer_user_id`, `order_id`, `resolution` columns | §6.2 + §21.1 |
+| notification | `notifications`, `email_logs`, `email_templates` | §6.2 + §21.7 |
+| media | `media_assets`, `media_variants`, `upload_sessions` | §21.3 |
+| admin | `admin_audit_log` | §21.5 |
+| analytics | `dim_store`, `dim_product`, `fact_sales`, `daily_rollups`, `report_jobs` | §21.6 |
+| all | `outbox_events`, `idempotency_keys`, `processed_events` | §21.2 — shipped once as platform-owned Flyway `V1` in `platform-messaging` (`classpath:db/platform/V1__platform_outbox_idempotency.sql`). Services set `spring.flyway.locations: classpath:db/platform,classpath:db/migration` and number their own migrations from `V2`. `processed_events` is keyed `(consumer_group, event_id)` per §21.2's text, not the `event_id`-only §6.2 sketch (Q-31). |
+
+**Three spec entries are explicitly invalid and are corrected in §21.1 — implement the corrections, not the originals:**
+1. The payout double-payment partial index cannot reference another table; use `payout_lines.status` (`ACTIVE`/`RELEASED`) with `UNIQUE (order_id) WHERE status='ACTIVE'`.
+2. `products` needs explicit `CHECK` constraints (`stock >= 0`, `price > 0`, `sold_count >= 0`) — never rely on application code alone.
+3. `cart_items` must have **no** `unit_price` column.
+
+---
+
+## 5. Constraints that carry business invariants
+
+These are the invariants that must survive a buggy service, a concurrent request or a replay. Each is enforced in the database, not only in code.
+
+| Invariant | Mechanism | BR |
+|---|---|---|
+| One user per email (case-insensitive) | `UNIQUE INDEX ON users (lower(email))` | BR-50 |
+| One cart per user | `UNIQUE (carts.user_id)` | — |
+| One store per user | `UNIQUE (stores.user_id)` | — |
+| Unique slugs | `UNIQUE` on `stores.slug`, `products.slug` | BR-45 |
+| One review per buyer/order/product | `UNIQUE (buyer_id, order_id, product_id)` | BR-34 |
+| One open shift per register | partial unique on `pos_shifts(register_id) WHERE status='OPEN'` | POS-1 |
+| One payout account per store | `UNIQUE (payout_accounts.store_id)` | — |
+| No order paid twice | partial unique on `payout_lines(order_id) WHERE status='ACTIVE'` | BR-24 |
+| One payout accrual per order per seller | `UNIQUE (payable_ledger.order_id, seller_user_id)` | BR-24 |
+| No negative stock | `CHECK (stock >= 0)` + conditional `UPDATE … WHERE stock >= :qty` | BR-08, BR-12 |
+| No duplicate settlement | `UNIQUE (tran_id)` + status guard | PAY-4 |
+| No duplicate event handling | `PRIMARY KEY (consumer_group, event_id)` in `processed_events` (spec §21.2) — event_id alone would block a service that consumes the same event in two groups | A-14 |
+| No duplicate idempotent command | `PRIMARY KEY (idempotency_keys.key)` | A-8 |
+| One default warehouse | partial unique on `warehouses(store_id) WHERE is_default AND is_active` | — |
+| One default address | partial unique on `user_addresses(user_id) WHERE is_default` | — |
+| One completed POS refund per order | partial unique on `pos_refunds(order_id) WHERE status='COMPLETED'` | POS-5 |
+
+---
+
+## 6. Cross-boundary data: what is copied, and where
+
+Deliberate denormalisation — each copy has an owner and a refresh path, and none of them is authoritative.
+
+| Copy | Stored in | Source of truth | Refresh path | Never |
+|---|---|---|---|---|
+| `seller_name`, `store_name`, `seller_user_id` on product | catalog | store | `store.updated.v1` | used for auth or billing |
+| product name/price/image on order line | order | catalog | **never refreshed** (snapshot) | re-priced after creation |
+| `store_name`, `commission_rate`, `account_snapshot` on payout | payout | store / platform settings | snapshot at creation | rewritten after marking paid |
+| `store_id`, `buyer_id`, amounts in `fact_sales` | analytics | order/payment | events | written to |
+| rating/reviewCount on product and store | catalog, store | review | `review.aggregate.updated.v1` | incremented in place |
+| buyer name/phone on order | order | checkout payload | snapshot | re-read from auth |
+
+---
+
+## 7. Data migration (Mongo → PostgreSQL)
+
+Per-service, reversible, verified (spec §6.5). Non-negotiables:
+
+1. **Snapshot and freeze** the source; record per-collection counts before any load.
+2. **ID map** (`legacy_id_map`) so every migrated row is traceable; `legacy_id` is the join key for support and rollback.
+3. **Load order:** auth → store → catalog → cart → order → payment → payout → review → promotion → pos → support → notification/analytics.
+4. **Base64 images** are decoded, uploaded to media-service, and replaced by URLs. A `legacy_data_uri` column may exist **only** during the load window and is dropped.
+5. **Money reconciliation** is exact (zero tolerance) for order, payment and payout totals; row counts and sampled field diffs for everything else.
+6. **Idempotent jobs**: running an ETL twice must change nothing. Upserts keyed by `legacy_id`.
+7. **Passwords** migrate verbatim: BCrypt hashes are portable; never silently re-hash, and never force a reset.
+
+Migration-specific tests are listed in [`../quality/TEST_STRATEGY.md`](../quality/TEST_STRATEGY.md) §8.
+
+---
+
+## 8. Retention, deletion and privacy
+
+| Data | Retention | Mechanism |
+|---|---|---|
+| Refresh tokens | purged 30 days after expiry/revocation | scheduled job |
+| Email verification codes / reset tokens | purged after expiry | scheduled job |
+| `processed_events` | 30 days | scheduled job (longer than the DLQ replay window) |
+| `outbox_events` | 7 days after publish (≥ the reconciliation window) | scheduled job |
+| Email logs | 90 days | scheduled job |
+| Audit log | 1 year (configurable) | partition or archive |
+| Orders, payments, payouts | retained (financial record) | reversal, never deletion |
+| Analytics facts | retained; rebuildable from events where possible | rollup rebuild |
+
+Deletion of a user account is a **soft suspension** with PII minimisation; financial records are never deleted. Any change to this table is an ADR.
+
+---
+
+## 9. Working agreements for schema change
+
+- Every migration is a Flyway file in the owning service, reviewed against §3 conventions and this document.
+- A migration that adds a `CHECK` or partial unique index must ship with the test that proves the constraint fires (see `@DataJpaTest` standards).
+- Destructive change follows expand → migrate → contract, with the contract step in a later release.
+- A new table or column requires: an entry here, a `SERVICE_CATALOG.md` update if ownership changed, and a note in the phase file.
+- Indexes are added with the query they serve, and the PR states the access pattern. An index with no documented query is removed in review.
+
+---
+
+## 10. Service schemas, roles and extensions
+
+The local PostgreSQL bootstrap creates one schema and one login role for each catalog service. Schema identifiers normalize hyphens to underscores; roles use the `svc_` prefix (Q-34). Each role owns only its matching schema, has no membership in another service role, and receives no cross-schema grants. The service-specific passwords are distinct local values in ignored `deploy/compose/.env`; non-local deployments must source each value from the secret manager.
+
+| Service | Schema | Login role |
+|---|---|---|
+| `api-gateway` | `api_gateway` | `svc_api_gateway` |
+| `discovery-server` | `discovery_server` | `svc_discovery_server` |
+| `config-server` | `config_server` | `svc_config_server` |
+| `auth-service` | `auth` | `svc_auth` |
+| `catalog-service` | `catalog` | `svc_catalog` |
+| `store-service` | `store` | `svc_store` |
+| `cart-service` | `cart` | `svc_cart` |
+| `order-service` | `order` | `svc_order` |
+| `payment-service` | `payment` | `svc_payment` |
+| `media-service` | `media` | `svc_media` |
+| `review-service` | `review` | `svc_review` |
+| `payout-service` | `payout` | `svc_payout` |
+| `promotion-service` | `promotion` | `svc_promotion` |
+| `pos-service` | `pos` | `svc_pos` |
+| `support-service` | `support` | `svc_support` |
+| `notification-service` | `notification` | `svc_notification` |
+| `analytics-service` | `analytics` | `svc_analytics` |
+| `admin-service` | `admin` | `svc_admin` |
+| `share-service` | `share` | `svc_share` |
+
+The bootstrap enables only `pg_trgm` in the shared `public` schema, used by the D10 PostgreSQL trigram search path. UUIDv7 is generated by the application, so no UUID extension is enabled. `SchemaIsolationIT` applies the same bootstrap script and proves a role cannot read a different service schema.
+
+---
+
+*If code and this document disagree, one of them is a defect. Report it in [`../agent/ISSUES.md`](../agent/ISSUES.md) and fix it in the same change.*

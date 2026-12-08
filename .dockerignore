@@ -1,0 +1,14 @@
+﻿.git
+**/target
+**/node_modules
+**/dist
+**/coverage
+**/.angular
+.env
+.env.*
+!.env.example
+*.p12
+*.jks
+*.pem
+*.key
+secrets

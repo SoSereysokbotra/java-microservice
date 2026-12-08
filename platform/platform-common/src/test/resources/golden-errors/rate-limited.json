@@ -1,0 +1,16 @@
+{
+  "legacy": {
+    "error": {
+      "code": "RATE_LIMITED",
+      "message": "Too many requests"
+    }
+  },
+  "apiV1": {
+    "type": "https://khmercraft.com/errors/rate-limited",
+    "title": "Too Many Requests",
+    "status": 429,
+    "detail": "Too many requests",
+    "instance": "/api/v1/auth/login",
+    "code": "RATE_LIMITED"
+  }
+}

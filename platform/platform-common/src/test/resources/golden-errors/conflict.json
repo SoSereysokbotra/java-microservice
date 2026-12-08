@@ -1,0 +1,18 @@
+{
+  "legacy": {
+    "error": {
+      "code": "INSUFFICIENT_STOCK",
+      "message": "Only 3 left in stock",
+      "details": { "available": 3, "requested": 5 }
+    }
+  },
+  "apiV1": {
+    "type": "https://khmercraft.com/errors/insufficient-stock",
+    "title": "Not enough stock",
+    "status": 409,
+    "detail": "Only 3 left in stock",
+    "instance": "/api/v1/orders",
+    "code": "INSUFFICIENT_STOCK",
+    "details": { "available": 3, "requested": 5 }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "legacy": {
+    "error": {
+      "code": "INVALID_CREDENTIALS",
+      "message": "Email or password is incorrect"
+    }
+  },
+  "apiV1": {
+    "type": "https://khmercraft.com/errors/invalid-credentials",
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Email or password is incorrect",
+    "instance": "/api/v1/auth/login",
+    "code": "INVALID_CREDENTIALS"
+  }
+}

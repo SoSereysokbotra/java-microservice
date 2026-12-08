@@ -1,0 +1,197 @@
+# Infrastructure and Deployment
+
+> **Status:** ACTIVE · **Owner:** Platform / SRE · **Last reviewed:** P0 planning
+> **Source:** spec §11, §14, §23.6 · Normative on conflict: spec §19–§23
+> **Runtime decision:** Docker Compose on one VM for v1 (D9); Kubernetes later without code change.
+
+---
+
+## 1. Environments
+
+| Environment | Purpose | Data | Lifetime |
+|---|---|---|---|
+| `local` | developer machine, compose infrastructure | seeded fixtures (spec §22.3) | persistent |
+| `ci` | ephemeral, Testcontainers | generated | per job |
+| `dev` | shared integration, continuous deploy from `main` | synthetic | persistent |
+| `staging` | production parity, release candidate, load tests | anonymised subset | persistent |
+| `prod` | live | real | persistent |
+| `preview` | per-PR namespace (optional) | fixtures | deleted on merge |
+
+Staging runs the **same images**, the same migration path and the same configuration structure as production. If staging differs, it stops predicting production.
+
+---
+
+## 2. Local development topology
+
+```text
+cp deploy/compose/.env.example deploy/compose/.env          # once; gitignored local credentials (A-17)
+docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait
+  postgres:17-alpine                  :5432   one cluster, one schema + role per service
+  redis:7.4-alpine                    :6379   password-protected (requirepass)
+  rabbitmq:4.1-management-alpine      :5672 / :15672
+  axllent/mailpit:v1.34.1             :1025 / :8025
+  opensearch:2.19.8 (--profile search):9200   only when the search port is being exercised
+  pgsty/minio:RELEASE.2026-08-04     :9000 / :9001   community MinIO rebuild, digest-pinned (upstream images withdrawn; Q-33)
+```
+
+Every container has a health check (`--wait` blocks until all are healthy) and every port binds to `127.0.0.1`. Credentials come from `deploy/compose/.env` (copied from the committed `.env.example`, local-only values).
+
+Services run **from the IDE**, not in containers, during development: hot reload and debugger attachment matter more than parity, which the integration tests provide. One command must bring up every dependency; a clean checkout passes `./mvnw -q verify` with only Docker running (spec §23.6). `verify` runs unit tests (Surefire, `*Test`) and Testcontainers integration tests (Failsafe, `*IT`, enabled in the root POM since P0-T6).
+
+Java 21 (Temurin) is mandatory; the committed Maven wrapper is the only build entry point.
+
+---
+
+## 3. Images
+
+- One image per service, multi-stage, layered jar, **non-root**, pinned base image digest.
+- Tagged with the git SHA (`catalog-service:1.4.2-a1b2c3d`) plus a semver alias for releases. **Never** deploy `latest`; prefer registry immutability.
+- Built **once** in CI and promoted by digest through environments — never rebuilt per environment.
+- SBOM (Syft) and signature (Cosign) at build time; the cluster rejects unsigned images.
+- `-XX:MaxRAMPercentage=75`, ZGC, graceful shutdown; no fixed `-Xmx`.
+- `.dockerignore` excludes `node_modules`, `dist`, `.git`, `target`; build context is the repository root because of the multi-module reactor.
+
+---
+
+## 4. Runtime shape (v1)
+
+```text
+                 ┌──────────────┐
+  Internet ─────►│ Nginx / ALB  │  TLS, WAF, static Angular build, HSTS
+                 └──────┬───────┘
+                        │
+                 ┌──────▼───────┐
+                 │  gateway     │  routing, Redis rate limit, JWT pre-check
+                 └──────┬───────┘
+      ┌─────────────────┼──────────────────┐
+ ┌────▼────┐      ┌─────▼─────┐      ┌─────▼─────┐
+ │ auth    │      │ catalog   │      │  order    │   … one container per service
+ └────┬────┘      └─────┬─────┘      └─────┬─────┘
+      └─────────────────┼──────────────────┘
+   ┌────────────────────▼─────────────────────────┐
+   │ PostgreSQL (schema per service) · Redis      │
+   │ RabbitMQ · MinIO/S3 + CDN · observability    │
+   └──────────────────────────────────────────────┘
+```
+
+MinIO is local/dev only; production uses S3-compatible object storage behind a CDN.
+
+**Kubernetes migration (when justified, not before):** one `Deployment` per service, HPA on CPU + RPS, `PodDisruptionBudget minAvailable: 1`, default-deny `NetworkPolicy` with explicit allows, `ServiceMonitor` per service, Eureka replaced by DNS.
+
+---
+
+## 5. CI/CD pipeline
+
+```text
+PR opened
+  ├─ format + static analysis (Spotless, Checkstyle, SpotBugs/ErrorProne)
+  ├─ compile (Java 21, Enforcer)
+  ├─ unit + slice tests (affected modules)
+  ├─ integration tests (Testcontainers)
+  ├─ contract verification (OpenAPI diff + Pact)
+  ├─ dependency + container scan (fail on high)
+  ├─ OpenAPI export committed / diff clean
+  └─ image build (no push) + Trivy
+
+Merge to main
+  ├─ build + push images by SHA · sign · SBOM
+  ├─ deploy to dev (rolling) → smoke tests
+  └─ deploy to staging (canary 10% → 100%)
+
+Release tag
+  ├─ migrations job (before rollout, backward compatible)
+  ├─ deploy one service at a time, canary 5% → 25% → 100% with automatic rollback
+  ├─ post-deploy synthetic checkout (sandbox)
+  └─ changelog + release notes
+```
+
+**Path-filtered CI:** a change under `services/catalog-service/**` builds and tests only that module and its dependants (spec §11.1).
+
+---
+
+## 6. Database operations
+
+- **Migrations** run as a separate job **before** the new version rolls out and must be compatible with the previous version (expand → migrate → contract).
+- Flyway per service, forward-only, never edited after application.
+- **Backups:** nightly full + continuous WAL archiving; PITR to 5 minutes; restore drills quarterly, timed, into an isolated environment.
+- **One cluster, one schema and role per service** (D2). No cross-schema grants; cross-service queries are forbidden. Separate clusters change only configuration.
+- `deploy/compose/postgres/10-service-schemas.sql` provisions the catalogued service roles from distinct environment passwords, revokes shared database/schema creation access, sets each role's search path to its own schema, and enables the required `pg_trgm` extension. For an existing local volume, rerun the mounted SQL using the command in [`../ops/database.md`](../ops/database.md).
+- **Connection budget:** local Postgres pins `max_connections=100`; every one of the 19 service roles has `CONNECTION LIMIT 4`. That caps service connections at 76, below the 80-connection application budget after reserving 20%; the arithmetic and recovery steps live in [`../ops/database.md`](../ops/database.md). Recalculate when the server limit or service count changes.
+- Reporting/export queries run on a read replica so a large export cannot slow checkout.
+
+---
+
+## 7. Configuration and secrets
+
+- Non-secret configuration: Config Server (Git) or ConfigMap, keyed by `spring.application.name` + profile.
+- Secrets: secret manager → environment variables or mounted files. Never in Git, images, or logs.
+- A missing required value for a security-sensitive setting fails startup (A-17); no silent defaults.
+- Rotation: JWT keys 90 d, DB credentials 90 d, gateway/provider keys 30 d, always with an overlap window.
+
+---
+
+## 8. Scaling model
+
+| Component | Signal | Notes |
+|---|---|---|
+| Stateless services | CPU 60% + RPS | all state in Postgres/Redis |
+| Gateway | connections + RPS | minimum 2 replicas for availability |
+| Postgres | connections, IOPS, CPU | vertical first, then read replicas for analytics |
+| Redis | memory, ops/s | managed preferred; cache, locks, rate limits |
+| RabbitMQ | queue depth, consumer lag | add consumers before brokers |
+| OpenSearch | heap, query latency | isolated from OLTP; rebuildable from Postgres |
+| Media/CDN | bandwidth | object storage scales horizontally |
+
+Known hotspots: checkout (spiky), search (CPU-bound), admin reports (heavy scans). Isolate reporting on a replica.
+
+---
+
+## 9. Deployment strategies and rollback
+
+| Strategy | Use for | Rollback |
+|---|---|---|
+| Rolling update | stateless services, backward-compatible schema | roll back the image; schema stays |
+| Blue/green | gateway, auth (session-sensitive) | switch traffic back |
+| Canary | order, payment, checkout | automatic on error-rate or latency regression |
+| Feature flag | new UI surfaces, admin tools | disable the flag, no deploy |
+| Gateway weight | strangler-fig prefix cutover | weight back to 0 (instant) |
+
+Automatic rollback threshold: error rate > 1% or any payment discrepancy for 5 minutes. Decision owner: on-call lead.
+
+---
+
+## 10. Release checklist
+
+- [ ] Migration applied and verified in staging, then prod, **before** the app rolls out.
+- [ ] Canary metrics compared to baseline for ≥ 30 minutes.
+- [ ] Error budget healthy; no open sev-1/sev-2.
+- [ ] Runbook updated for any new failure mode.
+- [ ] Feature flags default off for anything not fully rolled out.
+- [ ] Rollback exercised in staging within the last release cycle.
+- [ ] Changelog and stakeholder note published.
+- [ ] Backup verified within 24 h of the release.
+
+---
+
+## 11. Disaster recovery
+
+| Scenario | RTO | RPO | Procedure |
+|---|---|---|---|
+| Service crash | < 1 min | 0 | orchestrator restart; readiness gate |
+| Bad deploy | < 5 min | 0 | rollback image; schema untouched |
+| Database corruption | < 1 h | ≤ 5 min | PITR restore, replay outbox since snapshot |
+| Broker loss | < 30 min | 0 (outbox retains events) | restart; relay drains backlog |
+| Object storage outage | degraded | 0 | existing CDN cache serves; uploads fail with `503` |
+| Region loss | < 4 h | ≤ 15 min | restore in secondary region from backups (documented drill) |
+
+Game days are run in staging each release cycle: kill a database, a broker and a payment provider, and verify the documented behaviour.
+
+---
+
+## 12. Cost controls
+
+One PostgreSQL cluster with schema-per-service rather than 16 clusters until isolation is genuinely required. Log retention 30/90 days, trace retention 7 days, metrics 13 months reduced. Preview environments destroyed on merge. OpenSearch: single node dev, two nodes prod. JVM sized by container limit percentage, not fixed heap. Cost per service is tracked monthly.
+
+---
+
+*Infrastructure changes that alter a gate, an environment or a recovery property require an ADR and a phase-note update.*

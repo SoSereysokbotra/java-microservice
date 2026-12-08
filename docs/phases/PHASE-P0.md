@@ -1,0 +1,148 @@
+# Phase P0 — Foundation and Platform
+
+> **Status:** IN_PROGRESS · **Milestone:** M0 · **Gate:** G0 · **Depends on:** — · **Effort:** ~12 person-weeks
+> **Spec:** §11.1, §11.2, §11.7, §11.8, §13, §14, §21.2, §22.1 (P0), §23.6
+> **Services:** `platform-common`, `platform-security`, `platform-messaging`, `platform-observability`, `platform-test`, `discovery-server`, `config-server`, `api-gateway` (skeleton)
+
+---
+
+## 1. Objective
+
+Make it possible to build, deploy, observe and roll back **one** service end to end. Every later phase pays interest on a missing platform — as duplicated configuration, inconsistent security and improvised tests. This phase exists to stop that.
+
+P0 delivers no product feature. It delivers the rails.
+
+---
+
+## 2. Scope
+
+### 2.1 Deliverables
+
+| # | Deliverable | Detail |
+|---:|---|---|
+| 1 | Maven reactor | Parent POM (Boot 3.5.x, Cloud 2025.0.x, Java 21), dependency management, module list, `mvnw` committed, Enforcer failing below JDK 21 |
+| 2 | `platform-common` | `ErrorCode` enum, `ProblemDetail` factory, dual-envelope renderer (ADR-0019), `Money`, `PageResponse`, `IdGenerator` (UUIDv7), audit base entity, `Clock` bean |
+| 3 | `platform-security` | Resource-server config, `CurrentUser` resolver, ownership guard helpers, claim names, `@RequireRole` |
+| 4 | `platform-messaging` | Outbox entity + relay, event envelope (Appendix A), idempotent-consumer base, DLQ naming, trace propagation |
+| 5 | `platform-observability` | JSON logback encoder with redaction, Micrometer common tags, health contributors, client interceptors |
+| 6 | `platform-test` | `AbstractIntegrationTest` (Postgres + Rabbit + Redis singleton containers), JWT test factory, fixture builders, ArchUnit base rules |
+| 7 | Infrastructure compose | Postgres 17, Redis 7, RabbitMQ 4, MinIO, Mailpit (OpenSearch optional/off by default) |
+| 8 | Database bootstrap | One schema + one role per service; **no cross-schema grants**; connection-budget arithmetic documented |
+| 9 | `discovery-server`, `config-server` | Eureka; Config Server on a Git backend for non-secret shared config |
+| 10 | `api-gateway` skeleton | Routes everything to a `legacy` upstream by default; CORS allowlist; Redis rate limit; correlation id; `/internal/**` rejected; JWT pre-check wired but tolerant while legacy is upstream |
+| 11 | CI pipeline | Path-filtered: format, compile, unit/slice, integration, contract, scans, image build |
+| 12 | Observability baseline | Prometheus, Grafana, Loki, Tempo; four dashboards scaffolded; three baseline alerts with runbook links |
+| 13 | Runbook set | The eight runbooks from [`../ops/RUNBOOK_INDEX.md`](../ops/RUNBOOK_INDEX.md) created with the template (content may be thin, links must work) |
+| 14 | Reference service | One trivial service (`ping`-class) proving build → image → deploy → health → trace → rollback |
+
+### 2.2 Explicitly out of scope
+
+No domain tables, no auth, no product endpoints, no seed catalogue beyond what the reference service needs. Do not pre-create another service's schema.
+
+---
+
+## 3. Tasks
+
+| ID | Task | Notes |
+|---|---|---|
+| [x] P0-T1 | Create repository layout per §11.1; keep legacy folders untouched | Do not restructure `apps/` |
+| [x] P0-T2 | Parent POM with dependency management and Enforcer | `<parameters>true</parameters>`; Spring Cloud pinned explicitly; all eight P0 reactor modules have inheriting child POMs |
+| [x] P0-T3 | `platform-common` with error model, `Money`, `IdGenerator`, `PageResponse` | Zero Spring Web/JPA compile dependencies; 16 unit tests pass |
+| [x] P0-T4 | Dual-envelope error renderer + exhaustive mapping test | ADR-0019; five golden scenarios both modes; exhaustive status mapping; 29 common tests pass |
+| [x] P0-T5 | `platform-security` resource-server config | Algorithm pinned RS256; permissive while no auth service exists. Done: RS256-pinned JWKS decoder + claim validator, permissive filter, `@RequireRole`, `CurrentUser`, `OwnershipGuard`, dual-envelope 401/403; 64 security tests pass. Q-27…Q-30, TD-009 |
+| [x] P0-T6 | `platform-messaging`: outbox table migration, relay, envelope, consumer base | Relay uses `FOR UPDATE SKIP LOCKED`; publisher confirms. Done: platform `V1` (outbox/idempotency/processed_events), Appendix A envelope, outbox writer, confirmed relay + retention, idempotent consumer base, retry→`dlq.<queue>`, traceparent. 34 unit + 20 Testcontainers ITs (`OutboxRelayIT` green). Q-31, Q-32, TD-010 |
+| [x] P0-T7 | `platform-observability`: JSON encoder, redaction rules + unit test | Done (S010): JSON Logback encoder, required fields, sensitive-value redaction, Micrometer common tags and outbox backlog gauge; redaction, tags and gauge unit tests pass |
+| [x] P0-T8 | `platform-test`: container base class, JWT factory, fixtures | Done (S012): singleton Postgres/RabbitMQ/Redis containers with a random-port Spring Boot base; RS256 test tokens use the platform decoder and claim checks; UUIDv7 BUYER/SELLER/ADMIN fixture builders; reusable ArchUnit layer checks; Maven Enforcer bans H2 transitively |
+| [x] P0-T9 | `deploy/compose/docker-compose.dev.yml` with all infrastructure | Health checks on every container. Done (S009): Postgres 17, Redis 7.4 (auth), RabbitMQ 4.1, Mailpit, MinIO (`pgsty/minio`, digest-pinned, Q-33) all healthy via `up --wait`; OpenSearch behind `--profile search`. Ports on 127.0.0.1; credentials from gitignored `.env` |
+| [x] P0-T10 | Postgres init: schemas, roles, grants, extension list | Done (S011): 19 service schemas and login roles with no cross-schema grants, `pg_trgm`, per-role 4-connection limit; `SchemaIsolationIT` green; connection budget documented in `docs/ops/database.md` |
+| P0-T11 | `discovery-server` and `config-server` running | Config repo layout documented |
+| P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | `/internal/**` returns 404 externally |
+| P0-T13 | Reference service end to end | Health, one endpoint, one outbox event, one trace |
+| P0-T14 | CI pipeline with path filters and all gates | Fails on coverage threshold breach |
+| P0-T15 | Dashboards + three alerts + runbooks scaffolded | Each alert links to a runbook |
+| P0-T16 | Seed script skeleton (idempotent, dev-profile gated) | Full seed lands in the phase that needs it |
+| P0-T17 | `docs/agent/PROGRESS.md` initialised with all phases | P0 set `IN_PROGRESS` |
+
+---
+
+## 4. Dependencies and prerequisites
+
+- JDK 21 (Temurin) installed or the Docker builder image available; the repo's Java 11 is insufficient (spec §11.8 note).
+- Docker with Compose v2.
+- No dependency on any other phase.
+
+---
+
+## 5. Testing requirements
+
+| Test | Asserts |
+|---|---|
+| `IdGeneratorTest` | UUIDv7 monotonic within a millisecond, version/variant bits correct |
+| `MoneyTest` | `HALF_UP` at 2 decimals, no float anywhere, equality by value |
+| `ErrorEnvelopeTest` | every `ErrorCode` renders the documented status in **both** envelope modes; `details` omitted when empty |
+| `RedactionTest` | token/password/account/long-base64 never appear in a rendered log line |
+| `OutboxRelayIT` | state change + event row commit atomically; relay publishes exactly once; killing the relay mid-batch loses nothing and duplicates nothing — **green since P0-T6** ("duplicates nothing" = no duplicate *effect*: a crash before commit redelivers the same event ids, which consumer dedupe absorbs) |
+| `SchemaIsolationIT` | a service role cannot select from another service's schema |
+| `GatewayRouteIT` | `/internal/**` is rejected externally; correlation id is generated and propagated |
+| `ArchUnitBaseTest` | layer rules (§2.2 of `ENGINEERING_STANDARDS.md`) are enforced from the first service onward; exercised against representative API/service/domain/repo packages |
+| `AbstractIntegrationTestIT` | the base class starts Postgres, RabbitMQ and password-protected Redis, wires a `RANDOM_PORT` Spring app, and successfully connects to each dependency |
+
+No acceptance-test IDs from §22.2 apply to P0; the gate is infrastructure evidence instead.
+
+---
+
+## 6. Exit gate (G0)
+
+- [ ] `docker compose up` brings up every dependency from a clean checkout.
+- [ ] `./mvnw -q verify` passes on the skeleton modules.
+- [ ] The reference service runs through the full path: CI → image → deploy → health check.
+- [ ] One request through the gateway produces **one trace** spanning gateway → service → database.
+- [ ] A deliberate 500 in the reference service triggers a test alert and the alert links to a runbook.
+- [ ] Rollback of the reference service is one command, demonstrated and timed.
+- [x] Redaction test green.
+- [ ] JSON logs verified in a running service container.
+- [x] Schema isolation proven by `SchemaIsolationIT`.
+- [ ] Rate limiter active at the gateway (429 demonstrated under burst).
+- [ ] `PROGRESS.md` updated; `HANDOFF.md` written; completion report appended below.
+
+---
+
+## 7. Risks and watch items
+
+| Risk | Watch for | Response |
+|---|---|---|
+| Platform built too thin | Later phases re-implementing config, security, error handling | If any later phase adds a `@RestControllerAdvice` or its own outbox, stop and fix the platform |
+| Shared library too fat | `platform-common` accumulating business rules | ArchUnit rule: no domain types in platform modules |
+| Compose drift from production | Staging/prod needing different configuration shape | Same structure, different values only |
+| Redis as a hard dependency | Gateway failing when Redis is down | Degrade to conservative per-instance limit, never unlimited |
+| Schema leakage | Cross-schema query slipping in | Grants + test + review |
+
+---
+
+## 8. Documentation to update
+
+`PROGRESS.md`, `HANDOFF.md`, `SESSION_LOG.md`, `INFRASTRUCTURE_AND_DEPLOYMENT.md` if the topology differs, `OBSERVABILITY_AND_SLO.md` with the concrete dashboard/alert names, `DATA_MODEL.md` with the actual schema/role naming, `AGENTS.md` §12 if the commands change.
+
+---
+
+## 9. Completion report
+
+```text
+Phase: P0 — Foundation and Platform
+Endpoints: 1 reference endpoint (not a product endpoint)
+BRs covered: none (platform only)
+Tests: <count> added, green (`./mvnw -q verify`)
+Test IDs green: n/a — infrastructure evidence listed in §6
+Migrations: outbox_events, idempotency_keys, processed_events templates
+Events published: reference event only (proves the outbox)
+Events consumed: reference consumer only (proves the base class)
+Deviations: none | <TODO(decision) ids + open-question links>
+Contract diff: clean | justified list
+Docs updated: <files>
+Verification: docker compose up + ./mvnw -q verify -> <actual result>
+Handoff written: yes
+```
+
+---
+
+*This phase is never skipped. Its gate is the precondition for P1.*

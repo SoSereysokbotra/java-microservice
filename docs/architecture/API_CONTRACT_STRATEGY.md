@@ -1,0 +1,191 @@
+# API Contract Strategy
+
+> **Status:** ACTIVE · **Owner:** Architecture · **Last reviewed:** P0 planning
+> **Source:** spec §4.3, §7, §19.5, §19.6, §20 · Normative on conflict: spec §19–§23
+> **Audience:** any agent touching a controller, a DTO, a gateway route or an OpenAPI file
+
+---
+
+## 1. The contract problem in one paragraph
+
+An Angular 21 SPA already consumes this API. During migration it must keep working with **zero coordinated frontend release**. Therefore the legacy paths, field names, status codes, error codes and pagination keys are frozen; `/api/v1` is added alongside as the clean, versioned surface. Two contracts coexist temporarily, `/api/v1` is authoritative for new work, and legacy is retired only after telemetry shows no traffic.
+
+---
+
+## 2. Contract rules (normative)
+
+| # | Rule |
+|---|---|
+| C-1 | Every §20 endpoint exists at its **legacy path** and at its **`/api/v1` alias**. The alias is additive; it never replaces the legacy path during migration. |
+| C-2 | Legacy paths reproduce §19.6 shapes exactly: field names, types, `null` vs absent, envelope keys (`products`, `orders`, `reviews`, `total`, `page`, `limit`, `totalPages`). |
+| C-3 | Status codes follow §19.5 without deviation. `404` means missing **or not owned**; `403` means wrong role; `409` is a domain conflict; `422` is validation. |
+| C-4 | Every error carries a stable upper-snake `code`. Codes are never renamed and never reused with a different meaning. |
+| C-5 | Pagination is `page` (**1-based**) + `limit`, with documented defaults and caps (D12). |
+| C-6 | Unknown request fields are rejected where the legacy schema was `.strict()` (register, login, order, review). |
+| C-7 | `Idempotency-Key` is honoured on all retryable money mutations and required once the client sends it (`409` on payload conflict). |
+| C-8 | No base64 in any response. Media is a URL or a media id, at every endpoint, including `/api/v1`. |
+| C-9 | Money on legacy paths keeps the legacy numeric representation; on `/api/v1` it is `{"amount":"12.50","currency":"USD"}`. Never a float, never locale-formatted. |
+| C-10 | OpenAPI 3.1 is exported per service to `contracts/openapi/<service>.yaml`, committed, and diffed in CI. A breaking change requires the `breaking-api` label and an ADR. |
+| C-11 | Deprecation of a legacy path requires `Deprecation` and `Sunset` headers, an entry in §9 below, and telemetry proving zero traffic before removal. |
+| C-12 | A feature never gets an endpoint that §20 does not define. If a screen needs data no endpoint returns, it is a `TODO(decision)` and an open question, not an invented route. |
+
+---
+
+## 3. Error envelope: dual mode, one handler
+
+Legacy clients read `error.code`, then `error.message`. `/api/v1` clients get RFC 9457.
+
+**Legacy shape** (default for `/auth/**`, `/api/**` except `/api/v1/**`):
+
+```json
+{ "error": { "code": "INSUFFICIENT_STOCK", "message": "Only 3 left in stock",
+             "details": { "available": 3, "requested": 5 } } }
+```
+
+**`/api/v1` shape:**
+
+```json
+{ "type": "https://khmercraft.com/errors/insufficient-stock", "title": "Not enough stock",
+  "status": 409, "detail": "Only 3 left in stock", "instance": "/api/v1/orders",
+  "code": "INSUFFICIENT_STOCK", "errors": [] }
+```
+
+Rules:
+
+- One `GlobalExceptionHandler` per service (base class in `platform-common`), selecting the envelope by **path**, not by `Accept` sniffing.
+- `details`/`errors` are omitted when empty — never `null`, never `{}`.
+- Stack traces, SQL, service names and internal ids never appear in either shape.
+- Validation failures list field-level messages; the field path is the JSON path the client sent.
+- The mapping from domain exception → status + code lives in one place per service and has a test per code.
+
+**Status → code conventions**
+
+| Status | Meaning | Examples |
+|---:|---|---|
+| 400 | malformed request, not a field error | `INVALID_CODE`, `INVALID_RESET_TOKEN`, `CART_EMPTY`, `CANNOT_EDIT`, `SHIFT_ALREADY_OPEN`, `PAYMENT_REQUIRED` |
+| 401 | no/invalid token, or credentials failed | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `TOKEN_STALE` |
+| 403 | authenticated, wrong role, or inactive/unverified account | `ACCOUNT_INACTIVE`, `EMAIL_NOT_VERIFIED`, `FORBIDDEN` (wrong role; platform-security, Q-28) |
+| 404 | missing **or** not owned | `ORDER_NOT_FOUND`, `STORE_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_ITEM_NOT_FOUND` |
+| 409 | domain conflict | `INSUFFICIENT_STOCK`, `OUT_OF_STOCK`, `ILLEGAL_TRANSITION`, `ALREADY_IN_STATUS`, `ALREADY_REVIEWED`, `ORDER_NOT_DELIVERED`, `PRODUCT_IN_OPEN_ORDERS`, `SLUG_TAKEN`, `EMAIL_IN_USE`, `ALREADY_REPLIED`, `ORDER_NOT_PAYABLE`, `CASE_CLOSED`, `MEDIA_IN_USE`, `ADDRESS_LIMIT` |
+| 413/415 | upload rejected | `FILE_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE` |
+| 422 | validation | `VALIDATION_ERROR` |
+| 423 | locked | `ACCOUNT_LOCKED` |
+| 429 | rate limited | `RATE_LIMITED` (+ `Retry-After`) |
+| 500 | unexpected | `INTERNAL_ERROR` (no detail leakage) |
+| 502/503 | dependency failure / feature unavailable | `PAYWAY_REQUEST_FAILED`, `PAYMENT_UNAVAILABLE`, `EMAIL_NOT_CONFIGURED`, `OAUTH_NOT_CONFIGURED`, `KHQR_NOT_SET_UP` |
+
+---
+
+## 4. Gateway routing and the rewrite hot spots
+
+Routes are matched **longest prefix first**. Two families are easy to get wrong and are covered by contract tests.
+
+**`/api/sellers/**` splits across five services:**
+
+| Incoming path | Routed to |
+|---|---|
+| `/api/sellers/stores`, `/api/sellers/stores/{id}` | store |
+| `/api/sellers/my-stores`, `POST /api/sellers/my-stores`, `/my-stores/{id}`, `/my-stores/{id}/profile` | store |
+| `/api/sellers/my-stores/{id}/orders`, `/customers` | order |
+| `/api/sellers/my-stores/{id}/reviews` | review |
+| `/api/sellers/my-stores/{id}/pos/**` | pos |
+| `/api/sellers/my-stores/{id}/promotions` | promotion |
+| `/api/sellers/my-stores/{id}/support-cases` | support |
+| `/api/sellers/my-stores/{id}/finance` | payout |
+| `/api/sellers/my-stores/{id}/analytics`, `/notifications` | analytics / notification |
+| `/api/sellers/apply` | store |
+| `/api/seller/dashboard` (legacy prefix) | analytics |
+
+**`/api/products/**` has one sub-path that belongs to another service:**
+
+| Incoming path | Routed to |
+|---|---|
+| `/api/products`, `/api/products/{id}`, `/api/products/mine`, `/api/products/{id}/image` | catalog |
+| `/api/products/{id}/reviews` | **review** (feature 23 — reviews are a separate call so the detail payload stays cacheable) |
+
+**`/api/admin/**` is a BFF:** reads may be served by admin-service read models, but mutations **must** delegate to the owning service (product status → catalog, user status → auth, payout settings → payout, seller approval → store). Admin-service never writes another schema.
+
+Also explicit: `/api/sellers` (directory) belongs to **store-service**, while `/api/products` (listing) belongs to **catalog-service** — the legacy names are misleading and the split is what makes the legacy path preserve working.
+
+Full table: spec §20.15; the route configuration and its tests are P0 and P13 deliverables.
+
+---
+
+## 5. Legacy quirks that must be preserved
+
+These look like bugs. They are the contract. Changing them silently breaks the client.
+
+| Quirk | Behaviour to preserve | Source |
+|---|---|---|
+| Auth token in the body twice | return the JWT as both `token` and `accessToken`, plus set `khmercraft_access` / `khmercraft_refresh` cookies | §19.6 |
+| Registration starts no session | `POST /register` → `201 {message,email}` only; the session begins at `verify-email` | §20.1 |
+| Seller registration does start a session | and returns the created store so the dashboard can redirect | §20.1 |
+| Product list item | `image: null` with `hasImage: true`, no `images` array in list responses | §19.6, CAT-10 |
+| Order creation always `201` | including COD; the client then calls the payment checkout for `ABA_PAYWAY` | §20.4 |
+| Order id lookup | `:id` accepts the UUID **or** the `KC-…` order number, in both `GET` and `PATCH` | §20.4 |
+| Seller order rows | include `myItems[]`, `myTotal`, `availableActions[]`; buyer rows omit them | §20.4 |
+| `isPaid` on a slide | means *no payment required*, not *has been paid* | BR-47 |
+| `POST /subscriptions/upgrade` | can only downgrade to `STARTER`; paid plans answer `400 PAYMENT_REQUIRED` | BR-29 |
+| Payment callback | always `200`, even for an unknown `tran_id` | §20.5 |
+| Store creation with a plan | persisted plan stays `STARTER`; requested plan echoed as `pendingPlan` | §20.7 |
+| Directory listing | includes unverified stores with `isVerified: false` | STORE-1 |
+| `GET /orders/my-orders` | validates `status` but does not filter on it — filtering is a permitted *fix*; document whichever you ship | §20.4 |
+| Payout account number | masked `•••• 1234` except in the owner's own full view | §19.6 |
+| Discount `status` | computed at read time (`EXPIRED`/`SCHEDULED`/`ACTIVE`), stored value ignored for display | §20.9 |
+
+Recording a change to any of these requires an ADR and a frontend coordination note.
+
+---
+
+## 6. OpenAPI and client generation
+
+- `springdoc-openapi` per service; `/v3/api-docs` and `/swagger-ui` are **non-production only** (spec §20.14).
+- The gateway aggregates docs for convenience; the aggregated doc is not a contract — the per-service export is.
+- Tags per bounded context; every operation documents: auth requirement, idempotency header, error codes with examples, and whether it is legacy, `/api/v1`, or both.
+- Exports are committed to `contracts/openapi/`. The CI diff fails a breaking change (removed path, removed/renamed field, narrowed type, new required request field, changed status) unless the PR carries `breaking-api`.
+- TypeScript client generation from the aggregated spec is permitted once the contract is stable; it never becomes the source of truth.
+- Async contracts (events) live in `contracts/asyncapi/` as JSON Schema; producers validate before publish and consumers validate in tests.
+
+---
+
+## 7. Versioning and evolution
+
+| Change type | Allowed without a version bump? | Requires |
+|---|---|---|
+| Add an optional response field | Yes | Contract test update |
+| Add an optional request field | Yes, if the legacy strict schema does not reject it | `422` behaviour check |
+| Add a new endpoint | Yes | Phase amendment + §20 gap note |
+| Rename a field, change a type, remove a field, change a status code | **No** | ADR + `breaking-api` + frontend coordination |
+| Change an error `code` | **No** | ADR + client update |
+| Change pagination defaults or caps | Only if the legacy behaviour is unchanged | Documented in the endpoint |
+| Change an event payload | **No** | New `.vN` suffix, both versions run during overlap |
+
+Semantic versioning applies to the platform release, not to individual endpoints; endpoint compatibility is governed by C-1…C-12 and the OpenAPI diff gate.
+
+---
+
+## 8. Contract testing
+
+- **OpenAPI diff** on every PR: breaking change fails unless labelled and ADR-backed.
+- **Pact (or equivalent consumer-driven tests)** between the Angular client gateway interface and each service it calls, plus service-to-service pairs: `order → catalog`, `order → cart`, `order → payment`, `payment → order`, `notification` consumers. Provider verification runs in CI.
+- **Route contract tests** at the gateway: every rewrite in §4 has a test asserting the target service, and `/internal/**` is rejected externally.
+- **Golden response fixtures** for the legacy shapes in §5, compared field by field, so an accidental rename fails loudly.
+
+Detail: [`../quality/TEST_STRATEGY.md`](../quality/TEST_STRATEGY.md) §5.
+
+---
+
+## 9. Deprecation ledger
+
+Legacy paths are removed only when: (a) the frontend has migrated, (b) telemetry shows zero traffic for 14 consecutive days, (c) the removal is recorded here with a date and an ADR reference.
+
+| Legacy path family | Replacement | Sunset status |
+|---|---|---|
+| `/auth/*` (outside `/api`) | `/api/v1/auth/*` | Not started — required for client compatibility through v1 |
+| `/api/**` legacy shapes | `/api/v1/**` | Not started |
+| `ABA_DEMO`, `STRIPE_SANDBOX` payment methods | — | Enum values retained for history only; never offered at checkout |
+| `POST /promotions/slides/:id/pay` (marks paid without charging) | payment-service settlement | Kept for compatibility; must not be the production path (BR-47) |
+
+---
+
+*This document is the human-readable half of the contract; `contracts/openapi/` is the machine-readable half. They must agree, and CI proves it.*

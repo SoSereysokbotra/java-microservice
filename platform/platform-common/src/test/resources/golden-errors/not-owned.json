@@ -1,0 +1,16 @@
+{
+  "legacy": {
+    "error": {
+      "code": "ORDER_NOT_FOUND",
+      "message": "Order not found"
+    }
+  },
+  "apiV1": {
+    "type": "https://khmercraft.com/errors/order-not-found",
+    "title": "Order not found",
+    "status": 404,
+    "detail": "Order not found",
+    "instance": "/api/v1/orders/019a",
+    "code": "ORDER_NOT_FOUND"
+  }
+}
