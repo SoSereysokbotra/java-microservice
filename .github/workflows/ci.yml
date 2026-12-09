@@ -155,7 +155,51 @@ jobs:
           test -n "$image_user"
           test "$image_user" != "0"
           test "$image_user" != "root"
-      - name: Fail on high or critical image vulnerabilities
+      - name: Enforce waiver scope
+        shell: bash
+        run: |
+          waiver_file="deploy/ci/trivy-waivers.txt"
+          test -f "$waiver_file"
+          # Approved ids and the waiver review date, per ADR-0021. Keep in sync with that ADR.
+          approved="CVE-2026-47884 CVE-2026-47890"
+          review_date="2027-06-30"
+          expected="$(printf '%s\n' "$approved" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+          entries="$(grep -v -E '^[[:space:]]*(#|$)' "$waiver_file" || true)"
+          actual="$(printf '%s\n' "$entries" | awk 'NF {print $1}' | sort | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+          echo "Waived ids: ${actual:-<none>}"
+          # Nothing may be waived beyond what ADR-0021 authorised.
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::$waiver_file must contain exactly: $approved"
+            exit 1
+          fi
+          # Every entry must be a CVE carrying a future expiry no later than the review date.
+          while IFS= read -r entry; do
+            [ -n "$entry" ] || continue
+            id="${entry%% *}"
+            exp="$(printf '%s' "$entry" | sed -n 's/.*exp:\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\).*/\1/p')"
+            if [ -z "$exp" ]; then
+              echo "::error::$id has no exp:YYYY-MM-DD date; permanent waivers are forbidden"
+              exit 1
+            fi
+            case "$id" in
+              CVE-*) ;;
+              *)
+                echo "::error::$id is not a CVE id; only CVE ids may be waived"
+                exit 1
+                ;;
+            esac
+            if [ "$(date -u -d "$exp" +%s)" -le "$(date -u +%s)" ]; then
+              echo "::error::$id expired on $exp; remove the entry or fix the finding"
+              exit 1
+            fi
+            if [ "$(date -u -d "$exp" +%s)" -gt "$(date -u -d "$review_date" +%s)" ]; then
+              echo "::error::$id expiry $exp is later than the ADR-0021 review date $review_date"
+              exit 1
+            fi
+          done <<< "$entries"
+      - name: Report all high or critical findings
+        # Unrestricted pass: prints every finding, including the ones waived below, so a
+        # waiver is always visible in the log and never silent (ADR-0021).
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: khmercraft/reference-service:${{ github.sha }}
@@ -163,4 +207,15 @@ jobs:
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: false
+          exit-code: '0'
+      - name: Fail on unwaived high or critical image vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: khmercraft/reference-service:${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          trivyignores: deploy/ci/trivy-waivers.txt
           exit-code: '1'
+

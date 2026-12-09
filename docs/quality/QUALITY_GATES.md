@@ -42,7 +42,7 @@ An agent must not commit with a failing local test. `--no-verify` is prohibited.
 
 All of the following must pass. Any failure blocks merge.
 
-P0 implementation lives in `.github/workflows/ci.yml`. The affected-project selector is `scripts/ci/select-maven-projects.sh`; root POM, wrapper, shared platform, deployment, contract, or workflow changes run the full reactor. Service-local changes select that module and its reactor dependencies. Java checks run on JDK 21; JaCoCo, Checkstyle and SpotBugs are bound to Maven `verify`. Gitleaks and GitHub dependency review run on pull requests; the repository dependency graph must be enabled for dependency review. Contract files are linted and OpenAPI compatibility is compared with the PR base. Pact provider verification remains deferred to P6 per Q-01. PR #3's high/critical Trivy findings are tracked in ISS-012 / Q-37; the scan is not waived.
+P0 implementation lives in `.github/workflows/ci.yml`. The affected-project selector is `scripts/ci/select-maven-projects.sh`; root POM, wrapper, shared platform, deployment, contract, or workflow changes run the full reactor. Service-local changes select that module and its reactor dependencies. Java checks run on JDK 21; JaCoCo, Checkstyle and SpotBugs are bound to Maven `verify`. Gitleaks and GitHub dependency review run on pull requests; the repository dependency graph must be enabled for dependency review. Contract files are linted and OpenAPI compatibility is compared with the PR base. Pact provider verification remains deferred to P6 per Q-01. The reference-image Trivy gate stays fail-closed at `HIGH`/`CRITICAL`; the only exemptions are the two entries in `deploy/ci/trivy-waivers.txt`, which are authorised, time-boxed and printed on every run under §10 (ADR-0021, ISS-012, TD-011).
 
 | # | Check | Evidence |
 |---:|---|---|
@@ -52,8 +52,8 @@ P0 implementation lives in `.github/workflows/ci.yml`. The affected-project sele
 | 4 | Coverage thresholds: 80% line on `service`/`domain`, 100% branch on the four correctness units | JaCoCo report |
 | 5 | Contract verification: OpenAPI diff (breaking change needs `breaking-api` + ADR), Pact, AsyncAPI schema | CI log + committed spec |
 | 6 | Static analysis: SpotBugs/Error Prone + Checkstyle | CI log |
-| 7 | Dependency and container scan; fail on high/critical | scan report |
-| 8 | Image builds; runs as non-root; Trivy clean of high | build log |
+| 7 | Dependency and container scan; fail on high/critical, except findings waived under §10 | scan report |
+| 8 | Image builds; runs as non-root; Trivy clean of high once §10 waivers are applied | build log |
 | 9 | No secrets in diff (secret scanner) | CI log |
 | 10 | Docs updated per the `AGENTS.md` §8 matrix | reviewer checklist |
 | 11 | No banned practice introduced ([`../../ENGINEERING_STANDARDS.md`](../../ENGINEERING_STANDARDS.md) §3.1); Maven Enforcer rejects H2, including transitive dependencies | Maven Enforcer + reviewer checklist |
@@ -150,6 +150,7 @@ Before any production release:
 | Gate cannot pass due to a bad requirement | open a Q-entry; apply the conservative default; continue |
 | Coverage below threshold | add tests or justify with an ADR (rare; usually the code is wrong) |
 | Security finding | fix before the phase gate; log in `ISSUES.md` with severity |
+| Security finding unfixable inside a mandated baseline | only via §10: ADR + expiring waiver entry + `TECH_DEBT` row with a repayment phase; never weaken `severity`, `ignore-unfixed` or `exit-code` |
 | Performance budget breach | fix before the phase gate; it is the defect the migration exists to remove |
 
 ---
@@ -163,4 +164,23 @@ Before any production release:
 
 ---
 
-*Gate definitions live here and in the phase files; changing them requires an ADR and an update to both.*
+## 10. Risk acceptance and waivers
+
+The §8 failure policy says a gate is never weakened. When a required finding provably cannot be fixed inside a mandated dependency baseline, the gate is not weakened — instead a single, auditable, self-expiring exception is granted. The mechanism is fixed by ADR-0021; deviating from it is itself a gate failure.
+
+| Rule | Requirement |
+|---|---|
+| 1 | Waivers live only in `deploy/ci/trivy-waivers.txt`, one finding id per line. |
+| 2 | Every entry carries `exp:YYYY-MM-DD`. No expiry means the guard rejects the file; expiry means Trivy stops applying it and the gate fails again. |
+| 3 | Only `CVE` ids are eligible. OS packages, misconfigurations, secrets and licenses never are. |
+| 4 | Each entry cites an ADR and a `TECH_DEBT` row with a repayment phase. |
+| 5 | The job always runs an unrestricted report pass first, so waived findings are printed on every run. A waiver is never silent. |
+| 6 | The gate keeps `exit-code: 1`, `severity: HIGH,CRITICAL` and `ignore-unfixed: false`. Only listed ids are excluded. |
+| 7 | A guard step asserts the file matches the ADR exactly — ids, count, and a future expiry no later than the review date. Adding an entry requires amending the ADR first. |
+| 8 | Waivers are re-read at every phase gate and every release; an expired waiver whose finding persists blocks the gate. |
+
+**Active waivers:** `CVE-2026-47884` and `CVE-2026-47890` (Spring Framework 6.2.19, no fix on the 6.2 line) until 2027-06-30, per ADR-0021, Q-37a, ISS-012 and TD-011.
+
+---
+
+*Gate definitions live here and in the phase files; changing them requires an ADR and an update to both. The waiver mechanism is defined by [ADR-0021](../decisions/ADR-0021-scoped-vulnerability-waiver.md).*

@@ -666,3 +666,23 @@
 **State on exit**
 - P0 stays `IN_PROGRESS` at 76%; T14 remains blocked by ISS-012. Local commit `4f88301` awaits a human push, after which the PR #3 Trivy job decides whether only the two Spring Framework advisories remain.
 - Per Q-37 the two Spring findings stay unresolved and the scan stays fail-closed: no suppression, no Boot major-version change.
+## S020 - 2026-12-09 - P0-T14 scoped waiver for unfixable Spring CVEs (ADR-0021) - Codex
+
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/phases/PHASE-P0.md`, `docs/agent/ISSUES.md`, `docs/quality/QUALITY_GATES.md`, `docs/decisions/open-questions.md`, `docs/decisions/ADR-INDEX.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`.
+**Claim:** finish P0-T14 on `feat/p0-ci-t14` by implementing the user-approved scoped waiver (option 2, Q-37a) so the fail-closed image gate can pass without masking unrelated findings.
+
+**Work done**
+- Confirmed from GitHub Advisory metadata that `CVE-2026-47884` and `CVE-2026-47890` affect Spring Framework 6.2.0-6.2.19 with `first_patched_version: null` on the 6.2 line; Spring 6.2.19 is the last 6.2 release and the fix is 7.0.9 (Boot 4.2 line). Recorded Q-37a evidence.
+- Added ADR-0021 (scoped, expiring waiver policy), `deploy/ci/trivy-waivers.txt` (exactly the two CVE ids, expiring 2027-06-30), and CI guard logic that fails if the waiver file contains any other id, is missing/expired, or uses a non-CVE id.
+- CI image scan now runs an unrestricted report pass (exit 0, prints all findings) followed by a fail-closed gate pass that applies only `deploy/ci/trivy-waivers.txt`. No other severity/ignore-unfixed settings changed.
+- Updated `QUALITY_GATES.md` (§10 waiver policy), `INFRASTRUCTURE_AND_DEPLOYMENT.md`, `ISSUES.md` (ISS-012 mitigated by waiver), `TECH_DEBT.md` (TD-011 repayment on Boot 4 migration), `open-questions.md` (Q-37 resolved by ADR-0021), ADR index.
+
+**Verification**
+- `python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml')); print('ok')"` — YAML parsed.
+- Guard logic dry-checked with bash: waiver file extracts the two approved IDs; `date -u -d` parsing works on this runner shell.
+- `.\mvnw.cmd -DskipITs test` on JDK 24 — EXIT 0 (unit/slice tests pass; includes Checkstyle/JaCoCo-bound test phase as configured).
+- Full `.\mvnw.cmd -q verify` (includes Testcontainers ITs/failsafe) **NOT run**: Docker daemon is unavailable in this session (`docker info` cannot connect to `dockerDesktopLinuxEngine`), same environment failure class as S019. CI will run the authoritative full verify.
+- `git diff --check` reviewed (LF/CRLF warnings only).
+
+**State on exit**
+- Waiver implementation committed/pushed on `feat/p0-ci-t14` (see commit). T14 remains open until PR #3 CI is green with the waiver in place and the PR is merged; do not start P15 before that.

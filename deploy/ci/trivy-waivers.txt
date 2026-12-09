@@ -1,0 +1,25 @@
+# Trivy waiver file — P0-T14 image gate.
+#
+# Scope: this file exempts the named findings from the fail-closed Trivy gate ONLY.
+# It is authorised by docs/decisions/ADR-0021-scoped-vulnerability-waiver.md and
+# repaid by TD-011 in docs/agent/TECH_DEBT.md.
+#
+# Rules (enforced by the "Enforce waiver scope" CI step):
+#   - one finding id per line, format "<id> exp:<YYYY-MM-DD>"
+#   - an entry without a valid, future expiry fails the build
+#   - only CVE ids; OS packages, misconfigurations, secrets and licenses are never eligible
+#   - adding a third id requires amending ADR-0021 first
+#
+# This file is passed explicitly with --ignorefile by the gate step. It is NOT named
+# ".trivyignore" on purpose, so Trivy's implicit auto-load can never apply it by accident;
+# the unrestricted report pass in the same job always prints every waived finding.
+
+# Spring Framework 6.2.19 — XsltView path limitation under a /** mapping (SSRF/RCE, CVSS 9.8).
+# No fix exists on the 6.2 line; first patched version is 7.0.9 (Boot 4.2). XsltView is
+# absent from this codebase. See ADR-0021, Q-37a, TD-011.
+CVE-2026-47884 exp:2027-06-30
+
+# Spring Framework 6.2.19 — SSE stream corruption while rendering view fragments (CVSS 9.8).
+# No fix exists on the 6.2 line; first patched version is 7.0.9 (Boot 4.2). No SSE or
+# view-fragment rendering is used. See ADR-0021, Q-37a, TD-011.
+CVE-2026-47890 exp:2027-06-30

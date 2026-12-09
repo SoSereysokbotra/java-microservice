@@ -11,11 +11,11 @@
 |---|---|
 | Project status | `IN PROGRESS` |
 | Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T14 blocked on ISS-012; P0-T15 not started; G0 remains open) |
+| Phase status | `IN_PROGRESS` (P0-T14 waiver implemented on PR #3; awaiting green CI + merge; P0-T15 not started; G0 remains open) |
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
-| Blocking issues | ISS-012 / Q-37: T14 PR image scan has unresolved high/critical findings under the mandated Spring Boot 3.5.x baseline. Netty is patched and pushed (`f1fccdd`); the remaining findings are expected to be the two Spring Framework advisories that need Boot 4, still unresolved per Q-37. Keep the PR unmerged |
+| Blocking issues | ISS-012 / Q-37 (mitigated): user approved a scoped expiring waiver (ADR-0021) for the two unfixable Spring Framework 6.2.19 CVEs only; PR #3 must pass CI and be merged before P0-T15 starts. Gate remains fail-closed for all other findings. |
 
 ---
 
