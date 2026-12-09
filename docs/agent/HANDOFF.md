@@ -20,10 +20,11 @@
 | `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability config --quiet` | exit 0 |
 | YAML/JSON parse check (python yaml/json) | ok for prometheus/prometheus.yml, alerts.yml, grafana provisioning, loki/tempo/promtail, 4 dashboard JSON files |
 | `git diff --check` (T15 files) | exit 0 (LF/CRLF warnings only) |
-| S022: ADR-0022 docs change, `git diff --cached --check` | exit 0 (docs only; Maven not run, CI skips Java for docs-only changes) |
-| S022: `git push origin main` (`1b4514e..371dd9d`) + CI run 48237854546 on `371dd9d` (GitHub API) | `completed` / `success` |
-| Observability stack runtime bring-up | **NOT RUN** - Docker daemon unavailable (`docker info` cannot connect to `dockerDesktopLinuxEngine`) |
-| `.\mvnw.cmd -q verify` | **NOT RUN** - no Java code changed; Docker unavailable for Testcontainers ITs |
+| `docker compose ... --profile observability up -d --wait` | Prometheus/Grafana/Loki/Promtail healthy. Tempo initially crashed (`mkdir /tmp/tempo/traces: permission denied`); fixed by `user: "0:0"` in dev compose (`9e418c1`), then Tempo healthy. |
+| Prometheus rules (`GET /api/v1/rules`) | 3 alerts loaded, `health: ok`: `ServiceDown` (runbook `docs/ops/deploy-rollback.md`), `OutboxBacklog` (`docs/ops/messaging.md`), `High5xxErrorRate` (`docs/ops/deploy-rollback.md`) |
+| Grafana (`/api/health`, datasources, dashboards search) | health ok (11.6.0); datasources Prometheus(default)/Loki/Tempo; dashboards `khmercraft-platform-health`, `khmercraft-checkout-funnel`, `khmercraft-money`, `khmercraft-catalog-quality` |
+| Prometheus target | `prometheus:9090` up |
+| `.\mvnw.cmd -q verify` | **NOT RUN** - no Java code changed this task |
 
 ## 3. Files touched (S021)
 
@@ -52,9 +53,9 @@
 
 ## 5. Known broken / partial
 
-- Observability stack not runtime-verified in this session (Docker daemon unavailable). `compose config --quiet` and config parsing passed.
-- P0 G0 still open: alert demonstration, timed rollback, T16-T17 evidence outstanding.
-- Grafana/Promtail/Loki/Tempo image versions are pinned but not pulled/validated here (no Docker).
+- G0 alert demonstration not fully exercised end-to-end (deliberate 500 -> alert firing). Prometheus rule load/provisioning and runbook annotations are verified.
+- Tempo required a dev-only `user: "0:0"` workaround for named-volume permissions; revisit for non-dev hardening.
+- P0 G0 still open: alert-fire demo, timed rollback, T16-T17 evidence outstanding.
 
 ## 6. Do not touch
 
@@ -74,5 +75,5 @@
 | GitHub CLI | not authenticated; not needed under ADR-0022 (CI status read via public GitHub API) |
 | Java | JDK 24 at `C:\Program Files\Java\jdk-24` (`JAVA_HOME`); project target release 21 |
 | Maven | `mvnw.cmd` on Windows |
-| Docker | **NOT available** this session (engine pipe missing); compose config validated only |
+| Docker | Available (`29.5.2`, Compose v5.1.4); observability profile started and verified |
 | Git remote | origin https://github.com/SoSereysokbotra/java-microservice.git |

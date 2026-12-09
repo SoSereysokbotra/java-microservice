@@ -705,10 +705,14 @@
 - `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability config --quiet` - exit 0.
 - Python YAML/JSON parse check for all new observability configs/dashboards - ok.
 - `git diff --check` on T15 files - exit 0 (LF/CRLF warnings only).
-- Not run: observability runtime bring-up / dashboard+alert visual proof (Docker daemon unavailable: `dockerDesktopLinuxEngine` pipe missing). Not run: `mvnw verify` (no Java code changed; Docker unavailable for Testcontainers ITs).
+- Runtime (Docker became available): `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d --wait` brought up prometheus/grafana/loki/promtail healthy; tempo initially crashed (`mkdir /tmp/tempo/traces: permission denied` on named volume). Fixed by running tempo as `user: "0:0"` in dev compose (`9e418c1`), after which tempo became healthy.
+- Prometheus rules API (`/api/v1/rules`) shows 3 loaded alerts, all `health: ok`, each with `runbook` annotation: `ServiceDown` -> `docs/ops/deploy-rollback.md`, `OutboxBacklog` -> `docs/ops/messaging.md`, `High5xxErrorRate` -> `docs/ops/deploy-rollback.md`.
+- Grafana `/api/health` = ok (11.6.0). Datasources provisioned: Prometheus (default), Loki, Tempo. Dashboards provisioned: `khmercraft-platform-health`, `khmercraft-checkout-funnel`, `khmercraft-money`, `khmercraft-catalog-quality`.
+- Prometheus target `prometheus:9090` = up.
+- Not run: deliberate-500 alert-fire demo (G0 evidence) / `mvnw verify` (no Java code changed).
 
 **State on exit**
-- P0-T14 is merged/green (gate evidence recorded). P0-T15 scaffold is local/uncommitted on `feat/p0-dashboards-alerts-t15`; runtime demo still needed when Docker is available. Next: commit/push/open PR for T15, capture runtime evidence if possible, then proceed to P0-T16 after merge.
+- P0-T14 merged/green. P0-T15 scaffold + runtime config evidence captured on `feat/p0-dashboards-alerts-t15` (pushed). Remaining for full G0/T15 confidence: deliberate alert-fire demo + timed rollback evidence; P0-T16/T17 still open. Next: merge T15 branch when owner asks (AGENTS now allows squash-merge to local main + push main), then start P0-T16.
 
 ## S022 - 2026-12-09 - Replace PR-only merge rule with direct merge to `main` (ADR-0022) - Claude
 
