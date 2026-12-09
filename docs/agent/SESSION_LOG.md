@@ -709,3 +709,21 @@
 
 **State on exit**
 - P0-T14 is merged/green (gate evidence recorded). P0-T15 scaffold is local/uncommitted on `feat/p0-dashboards-alerts-t15`; runtime demo still needed when Docker is available. Next: commit/push/open PR for T15, capture runtime evidence if possible, then proceed to P0-T16 after merge.
+
+## S022 - 2026-12-09 - Replace PR-only merge rule with direct merge to `main` (ADR-0022) - Claude
+
+**Documents read:** `AGENTS.md`, `docs/agent/HANDOFF.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/agent/PROGRESS.md` (P0 rows), `docs/agent/EXECUTION_RULES.md` §5, `docs/decisions/ADR-0020-branch-and-commit-discipline.md`, `docs/decisions/ADR-0021-scoped-vulnerability-waiver.md`, `docs/decisions/ADR-INDEX.md`, `docs/quality/DEFINITION_OF_DONE.md` §2, `docs/quality/QUALITY_GATES.md` §3, `.github/workflows/ci.yml` (triggers/jobs).
+**Claim:** owner request - let the agent merge to `main` directly instead of through PRs (GitHub CLI is not authenticated, so PRs needed manual merges).
+
+**Work done**
+- Agent advised that PR-gated CI caught a real defect on P0-T14 (`960bd13`); owner chose direct merge anyway.
+- Added ADR-0022: topic branches stay; agent squash-merges into `main` and pushes when the owner asks; local verification before push; CI on the `main` commit checked after; never force-push `main`. Supersedes ADR-0020 rules 2 and 5 only.
+- Updated `AGENTS.md` §11, `EXECUTION_RULES.md` §5, `DEFINITION_OF_DONE.md` L1, `QUALITY_GATES.md` §3 (dependency review is PR-only and is skipped on direct pushes), ADR-0020 status, ADR index.
+- First use of the rule: branch `docs/adr-0022-direct-main` squash-merged into `main` as `371dd9d` and pushed; branch deleted.
+
+**Verification**
+- `git diff --cached --check` - exit 0. Docs-only change; Maven not run.
+- CI run 48237854546 on `371dd9d` (push to `main`) - `completed` / `success` (public GitHub API).
+
+**State on exit**
+- `main` at `371dd9d`. P0-T15 unchanged on `feat/p0-dashboards-alerts-t15` (runtime evidence still pending Docker); it can now be merged directly when the owner asks.

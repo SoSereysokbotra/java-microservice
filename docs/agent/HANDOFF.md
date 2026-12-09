@@ -1,6 +1,6 @@
 # Handoff
 
-> **Status:** LIVE - rewritten 2026-12-09 (S021). P0-T14 merged; P0-T15 scaffolded on feature branch.
+> **Status:** LIVE - rewritten 2026-12-09 (S022). P0-T14 merged; P0-T15 scaffolded on feature branch; ADR-0022 (direct merge to `main`) in force.
 
 ## 1. Phase state
 
@@ -8,8 +8,8 @@
 |---|---|
 | Current phase | `P0 - Foundation and Platform` |
 | Phase status | `IN_PROGRESS`; P0-T14 merged to `main` (`1b4514e`, PR #3, CI run 48218074125 green). P0-T15 scaffolded on `feat/p0-dashboards-alerts-t15`. G0 not met. |
-| Last completed task | P0-T14 complete (merged). P0-T15 scaffold/config/docs created locally (S021), not yet committed/PR'd. |
-| Next exact action | Review the P0-T15 diff, commit on `feat/p0-dashboards-alerts-t15`, push, open PR, and wait for green CI. If Docker becomes available, run `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d` and capture evidence that Prometheus/Grafana load the provisioned dashboards/alert rules (and that alert rules show `runbook` annotations). Then merge PR and move to P0-T16. |
+| Last completed task | P0-T14 complete (merged). P0-T15 scaffold committed and pushed (`aa557e4`, `0620b9c`). S022: ADR-0022 pushed to `main` (`371dd9d`). |
+| Next exact action | When the owner asks to merge T15: squash-merge `feat/p0-dashboards-alerts-t15` into up-to-date local `main`, push `main`, check its CI run (ADR-0022; no PR needed). When Docker is available, run `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d` and capture evidence that Prometheus/Grafana load the provisioned dashboards/alert rules (with `runbook` annotations). Then start P0-T16 on a new branch from `main`. |
 
 ## 2. Verification status
 
@@ -20,6 +20,8 @@
 | `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability config --quiet` | exit 0 |
 | YAML/JSON parse check (python yaml/json) | ok for prometheus/prometheus.yml, alerts.yml, grafana provisioning, loki/tempo/promtail, 4 dashboard JSON files |
 | `git diff --check` (T15 files) | exit 0 (LF/CRLF warnings only) |
+| S022: ADR-0022 docs change, `git diff --cached --check` | exit 0 (docs only; Maven not run, CI skips Java for docs-only changes) |
+| S022: `git push origin main` (`1b4514e..371dd9d`) + CI run 48237854546 on `371dd9d` (GitHub API) | `completed` / `success` |
 | Observability stack runtime bring-up | **NOT RUN** - Docker daemon unavailable (`docker info` cannot connect to `dockerDesktopLinuxEngine`) |
 | `.\mvnw.cmd -q verify` | **NOT RUN** - no Java code changed; Docker unavailable for Testcontainers ITs |
 
@@ -60,15 +62,16 @@
 |---|---|
 | `spring-boot-microservices-migration.md`, `AGENTS.md`, `ENGINEERING_STANDARDS.md` | normative |
 | `deploy/ci/trivy-waivers.txt` | only ADR-0021 CVE ids; removal/changes require evidence/ADR discipline |
-| `main` branch | no direct commits; PR only |
+| `main` branch | no work-in-progress commits; merge only a finished, verified task by squash-merge + push (ADR-0022), never force-push |
 
 ## 7. Environment notes
 
 | Item | Value |
 |---|---|
 | Workspace | `D:\Java + Microservice` |
-| Branch | `feat/p0-dashboards-alerts-t15` (local, uncommitted) |
-| Base | `origin/main` at `1b4514e279d7b1be10dacdd64bee90268435117b` |
+| Branch | `feat/p0-dashboards-alerts-t15` (pushed to origin) |
+| Base | branched from `1b4514e`; `origin/main` now at `371dd9d` (ADR-0022 docs only, no overlap with T15 files) |
+| GitHub CLI | not authenticated; not needed under ADR-0022 (CI status read via public GitHub API) |
 | Java | JDK 24 at `C:\Program Files\Java\jdk-24` (`JAVA_HOME`); project target release 21 |
 | Maven | `mvnw.cmd` on Windows |
 | Docker | **NOT available** this session (engine pipe missing); compose config validated only |
