@@ -76,6 +76,10 @@ Quote each `-Dname=value` argument in PowerShell so the shell passes it to Maven
 When platform security is on the test classpath, give the test context valid JWT issuer/audience/JWKS settings and override only the key source with the generated test key; keep the production RS256 and claim validators.
 *Evidence:* P0-T8 `TestJwtConfiguration` / `AbstractIntegrationTestIT`; see `MISTAKES.md` MIS-012.
 
+### LL-017 — "The observability stack is up but nothing is collected"
+An observability profile can be healthy while traces and metrics are silently dropped: Tempo needs an explicit OTLP `endpoint`, and Prometheus scraping needs `micrometer-registry-prometheus` on the classpath. Verify by querying a real trace id and scraping `/actuator/prometheus`, not by reading config.
+*Evidence:* P0 G0 drill; see `BUGS.md` BUG-004/BUG-005 and `MISTAKES.md` MIS-013.
+
 ---
 
 ## 3. Adding an entry

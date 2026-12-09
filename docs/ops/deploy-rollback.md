@@ -1,6 +1,6 @@
 # Runbook - Deploy and rollback
 
-> **Owner:** SRE · **Severity served:** Page/Ticket · **Last exercised:** not yet · **Status:** DRAFT
+> **Owner:** SRE · **Severity served:** Page/Ticket · **Last exercised:** 2026-12-09 (P0 G0 drill) · **Status:** ACTIVE
 > **Related:** dashboards `platform-health`, alerts `DeployGoneWrong`, `CatalogLatencyOrPayloadRegression`; services all; ADR-0020
 
 ## 1. Symptom
@@ -38,8 +38,10 @@ Is the newest deploy within the last 60 minutes?
 ## 5. Recovery procedures
 
 ```bash
-# Docker/compose (local/staging reference)
-docker compose -f deploy/compose/docker-compose.dev.yml --profile reference up -d --no-deps --force-recreate reference-service
+# Docker/compose (local/staging reference) - one command, previous image tag
+docker tag khmercraft/reference-service:local khmercraft/reference-service:previous          # keep the known-good image
+REFERENCE_IMAGE_TAG=previous docker compose -f deploy/compose/docker-compose.dev.yml \
+  --profile reference up -d --no-deps --force-recreate reference-service
 
 # Kubernetes (production shape)
 kubectl rollout undo deployment/<service> -n khmercraft

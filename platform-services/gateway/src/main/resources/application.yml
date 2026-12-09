@@ -50,6 +50,9 @@ management:
   health:
     redis:
       enabled: false
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 spring.cloud.gateway:
   server:
     webflux:

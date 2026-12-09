@@ -17,4 +17,5 @@ public class ReferenceServiceConfiguration {
     IdGenerator idGenerator(Clock clock) {
         return new IdGenerator(clock);
     }
+
 }

@@ -97,6 +97,8 @@ Each dashboard answers one question, links to its runbook, and is checked at eve
 
 P0 scaffold (concrete files): Grafana provisioning in `deploy/observability/grafana/` with four dashboards (`platform-health.json`, `checkout-funnel.json`, `money.json`, `catalog-quality.json`). Prometheus rules in `deploy/observability/prometheus/alerts.yml` (each alert carries a `runbook` annotation). Local stack: `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d` (Prometheus :9090, Grafana :3001, Loki :3100, Tempo :3200/OTLP :4318).
 
+P0 runtime evidence (S024, 2026-12-09): Prometheus scrapes `reference-service` at `/actuator/prometheus` (job name kept outside the `khmercraft-*` ServiceDown pattern so an idle reference profile does not page); `High5xxErrorRate` fired under deliberate 500s with `runbook=docs/ops/deploy-rollback.md`; one trace id contained gateway, service and `reference.db.insert` (`db.system=postgresql`) spans in Tempo. Tempo requires explicit OTLP receiver endpoints (`http: 4318`, `grpc: 4317`) and services need `micrometer-registry-prometheus` (BUG-004, BUG-005).
+
 ### 6.1 Platform health
 Request rate, error rate, p50/p95/p99 per service; saturation (CPU, heap, pool); dependency health; consumer lag; outbox backlog; breaker states.
 

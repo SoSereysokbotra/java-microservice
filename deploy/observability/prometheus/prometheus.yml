@@ -10,8 +10,9 @@ scrape_configs:
     static_configs:
       - targets: ["prometheus:9090"]
 
-  # Add service scrape targets as services are deployed. Reference-service example (enable with --profile reference):
-  # - job_name: khmercraft-reference-service
-  #   metrics_path: /actuator/prometheus
-  #   static_configs:
-  #     - targets: ["reference-service:8081"]
+  # Reference-service target (start with --profile reference). Job name intentionally does not match
+  # the khmercraft-* ServiceDown pattern, so an absent reference profile does not page.
+  - job_name: reference-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["reference-service:8081"]

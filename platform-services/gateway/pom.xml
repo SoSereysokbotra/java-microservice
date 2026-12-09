@@ -38,6 +38,10 @@
       <artifactId>micrometer-tracing-bridge-otel</artifactId>
     </dependency>
     <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-exporter-otlp</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-redis-common</artifactId>
       <version>${bucket4j.version}</version>

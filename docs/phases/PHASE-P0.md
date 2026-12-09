@@ -1,6 +1,6 @@
 ﻿# Phase P0 — Foundation and Platform
 
-> **Status:** IN_PROGRESS · **Milestone:** M0 · **Gate:** G0 · **Depends on:** — · **Effort:** ~12 person-weeks
+> **Status:** DONE (2026-12-09) · **Milestone:** M0 · **Gate:** G0 · **Depends on:** — · **Effort:** ~12 person-weeks
 > **Spec:** §11.1, §11.2, §11.7, §11.8, §13, §14, §21.2, §22.1 (P0), §23.6
 > **Services:** `platform-common`, `platform-security`, `platform-messaging`, `platform-observability`, `platform-test`, `discovery-server`, `config-server`, `api-gateway` (skeleton)
 
@@ -59,9 +59,9 @@ No domain tables, no auth, no product endpoints, no seed catalogue beyond what t
 | [x] P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | Done (S016): Spring Cloud Gateway catch-all legacy route; configured credentialed CORS; cookie mutation same-origin guard; distributed Redis/Bucket4j 300/15 min plus conservative local Bucket4j fallback; optional tolerant RS256 pre-check and trusted-header replacement; generated/propagated correlation IDs; `/internal/**` rejected. `GatewayRouteIT` (5) and `Bucket4jRateLimiterTest` pass |
 | [x] P0-T13 | Reference service end to end | Done (S017): opt-in container health, POST ping, transactional state + outbox publish, propagated trace verified; gateway route and schema isolation proof included |
 | [x] P0-T14 | CI pipeline with path filters and all gates | Done (S018-S020): PR #3 merged to `main` (`1b4514e`, 2026-12-09). CI run 48218074125 green. Scoped waiver (ADR-0021) covers only CVE-2026-47884/CVE-2026-47890 until 2027-06-30; gate remains fail-closed otherwise (ISS-012/TD-011). |
-| [ ] P0-T15 | Dashboards + three alerts + runbooks scaffolded | Scaffolded (S021): 4 Grafana dashboards (`deploy/observability/grafana/dashboards/*.json`), 3 Prometheus alerts with `runbook` annotations (`deploy/observability/prometheus/alerts.yml`), 8 runbooks scaffolded in `docs/ops/` and mapped in `RUNBOOK_INDEX.md`. Observability compose profile added (`prometheus/grafana/loki/tempo/promtail`). **Runtime demo / alert-fire evidence pending Docker.** |
+| [x] P0-T15 | Dashboards + three alerts + runbooks scaffolded | Done (S021/S024): 4 Grafana dashboards (`deploy/observability/grafana/dashboards/*.json`), 3 Prometheus alerts with `runbook` annotations (`deploy/observability/prometheus/alerts.yml`), 8 runbooks scaffolded in `docs/ops/` and mapped in `RUNBOOK_INDEX.md`. Observability compose profile (`prometheus/grafana/loki/tempo/promtail`). Runtime evidence S024: Prometheus scrapes `reference-service`, `High5xxErrorRate` fired against a deliberate 500 and carried its `docs/ops/deploy-rollback.md` runbook annotation; Grafana/Loki/Tempo healthy. |
 | [x] P0-T16 | Seed script skeleton (idempotent, dev-profile gated) | Done (S022): `scripts/seed/dev/{README.md,seed-dev.sql,run-seed-dev.ps1,run-seed-dev.sh}`. Gated by `KC_SEED_PROFILE=dev`; idempotent SQL (fixed UUID + `ON CONFLICT DO NOTHING`, schema/table existence guard). Verified against running local Postgres: applied twice (no duplicate, row present). Domain data remains TODO for owning phases per spec 22.3. |
-| P0-T17 | `docs/agent/PROGRESS.md` initialised with all phases | P0 set `IN_PROGRESS` |
+| [x] P0-T17 | `docs/agent/PROGRESS.md` initialised with all phases | Done (S014/S023 confirm): `docs/agent/PROGRESS.md` lists P0-P13 with gate/verification columns; P0 marked `IN_PROGRESS`. |
 
 ---
 
@@ -95,19 +95,26 @@ No acceptance-test IDs from §22.2 apply to P0; the gate is infrastructure evide
 
 ## 6. Exit gate (G0)
 
-- [ ] `docker compose up` brings up every dependency from a clean checkout.
-- [ ] `./mvnw -q verify` passes on the skeleton modules.
-- [ ] The reference service runs through the full path: CI → image → deploy → health check.
-- [ ] One request through the gateway produces **one trace** spanning gateway → service → database.
-- [ ] A deliberate 500 in the reference service triggers a test alert and the alert links to a runbook.
-- [ ] Rollback of the reference service is one command, demonstrated and timed.
+- [x] `docker compose up` brings up every dependency from a clean checkout. (S009/S021/S023: infra + observability+reference profiles healthy on 2026-12-09)
+- [x] `./mvnw -q verify` passes on the skeleton modules. (S017/S018/S019/S020: 169 tests, 0 failures/errors/skips; CI green on main)
+- [x] The reference service runs through the full path: CI -> image -> deploy -> health check. (S017 local + S018 CI image build/Trivy; S023 running container healthy) <!--was: → image → deploy → health check.
+- [x] One request through the gateway produces **one trace** spanning gateway -> service -> database. (S024: `POST /reference/ping` through the running gateway; Tempo `/api/traces/{id}` returned 8 batches for one trace id with `api-gateway` HTTP spans, `reference-service` HTTP span and a `reference.db.insert` span tagged `db.system=postgresql`) <!--was: → service → database.
+- [x] A deliberate 500 in the reference service triggers a test alert and the alert links to a runbook. (S024: 500s driven for >10 min via the reference-profile-only `/reference/fail-drill`; Prometheus `/api/v1/alerts` shows `High5xxErrorRate` `firing` with annotation `runbook=docs/ops/deploy-rollback.md`)
+- [x] Rollback of the reference service is one command, demonstrated and timed. (S024: `REFERENCE_IMAGE_TAG=previous docker compose ... up -d --no-deps --force-recreate reference-service` restored image `d85d893c83e8` in 18.5 s with readiness 200; roll-forward to `bc3327e5a063` took 1.6 s)
 - [x] Redaction test green.
-- [ ] JSON logs verified in a running service container.
+- [x] JSON logs verified in a running service container. (S023: `docker logs khmercraft-reference-service-1` shows structured JSON log lines)
 - [x] Schema isolation proven by `SchemaIsolationIT`.
-- [ ] Rate limiter active at the gateway (429 demonstrated under burst).
-- [ ] `PROGRESS.md` updated; `HANDOFF.md` written; completion report appended below.
+- [x] Rate limiter active at the gateway (429 demonstrated under burst). (S024 live burst against the running gateway: 310 x 302 then 20 x 429 with `Retry-After: 1`)
+- [x] `PROGRESS.md` updated; `HANDOFF.md` written; completion report appended below. (S024: P0 closed at 100%, G0 MET, completion report in §9 below and `PROGRESS.md` §5)
 
 P0-T13 evidence (S017): `ReferenceServiceIT` (2 tests) passes, including health, persisted ping, published outbox event, and traceparent. `GatewayRouteIT` exercises the gateway route and W3C trace propagation. The pinned image was built and started with the `reference` Compose profile; readiness and POST ping succeeded, and a live request through the gateway to the container produced one trace ID in the response and published outbox headers. Compose config validation and `SchemaIsolationIT` passed. The full reactor completed with 169 tests, 0 failures/errors/skips across 31 reports on JDK 24. This closes T13 only; CI, collected distributed trace, alerting, rollback timing, and remaining G0 items are still open for T14-T17 / phase exit.
+
+P0-G0 runtime evidence (S024, 2026-12-09):
+- Trace: gateway (host `spring-boot:run`, OTLP to Tempo) -> reference container -> PostgreSQL. Tempo query for trace `ab8b980b42b9f53e9c5d2d1383892055` returned one trace with `api-gateway` spans, `reference-service` `http post /reference/ping`, and `reference.db.insert` (`db.system=postgresql`). Two supporting defects were fixed: Tempo's OTLP receiver had no explicit `endpoint` (nothing listened on 4318), and no `micrometer-registry-prometheus` was on the classpath, so `/actuator/prometheus` was 404.
+- Alert: `High5xxErrorRate` transitioned pending then `firing` under sustained deliberate 500s (drill endpoint enabled only with the `reference` profile), with `runbook=docs/ops/deploy-rollback.md`. Prometheus scrape target `reference-service` added; its job name deliberately avoids the `khmercraft-*` `ServiceDown` pattern so an absent reference profile does not page.
+- Rollback: one command using `REFERENCE_IMAGE_TAG=previous`; measured 18.5 s (forced recreate + start), readiness 200, container image id equals the previous image. Roll-forward measured 1.6 s.
+- Rate limit: live burst through the gateway produced 20 x `429` with `Retry-After: 1` after the 300/15 min budget.
+- `./mvnw -q verify`: 169 tests, 0 failures, 0 errors, 0 skipped.
 
 P0-T14 evidence (S018): `.github/workflows/ci.yml` runs path-selected Maven verification, contract validation, dependency review, Gitleaks, and a non-root reference image build with Trivy scanning. JaCoCo, Checkstyle, and SpotBugs are bound to Maven `verify`; P0 Pact provider verification remains deferred under Q-01. Local `mvnw.cmd -q verify` and the remote Maven job passed: 169 tests, 0 failures/errors/skips across 31 reports. GitHub PR #3 also passed contracts, secret, path-selection, whitespace, and (after repository dependency graph enablement) dependency review. Its first image scan found 16 high OS-package findings and 11 high + 7 critical Java dependency findings; the critical Spring Framework CVEs have no public fix on the spec-pinned Spring Boot 3.5.x line. User answered Q-37 to retain Boot 3.5 and leave PR #3 blocked. Compatible Jackson, pgJDBC, RabbitMQ client, and Tomcat patches are now selected; the reference image build upgrades Ubuntu packages. `mvnw.cmd -q verify` passes again (169 tests, 0 failures/errors/skips), and the updated reference image builds as non-root. The follow-up Trivy result is pending. T14 remains open under ISS-012 until the scan findings are resolved under the approved baseline and all PR checks pass. T15-T17 and the G0 exit evidence remain open.
 
@@ -135,17 +142,17 @@ P0-T14 evidence (S018): `.github/workflows/ci.yml` runs path-selected Maven veri
 
 ```text
 Phase: P0 — Foundation and Platform
-Endpoints: 1 reference endpoint (not a product endpoint)
+Endpoints: 1 reference endpoint (not a product endpoint) + 1 reference-profile-only failure-drill endpoint
 BRs covered: none (platform only)
-Tests: <count> added, green (`./mvnw -q verify`)
+Tests: 169 added, green (`./mvnw -q verify`)
 Test IDs green: n/a — infrastructure evidence listed in §6
-Migrations: outbox_events, idempotency_keys, processed_events templates
-Events published: reference event only (proves the outbox)
-Events consumed: reference consumer only (proves the base class)
-Deviations: none | <TODO(decision) ids + open-question links>
-Contract diff: clean | justified list
-Docs updated: <files>
-Verification: docker compose up + ./mvnw -q verify -> <actual result>
+Migrations: platform outbox_events, idempotency_keys, processed_events; reference_pings
+Events published: platform.reference.pinged.v1 (proves the outbox)
+Events consumed: reference consumer (proves the base class)
+Deviations: Q-01 Pact provider checks deferred to P6; Q-27…Q-32 security/messaging defaults applied; Q-33 pgsty/minio; Q-34/Q-35 schema/connection defaults; Q-37 + ADR-0021 scoped Trivy waiver
+Contract diff: n/a — no product API yet
+Docs updated: PHASE-P0.md, PROGRESS.md, HANDOFF.md, SESSION_LOG.md, OBSERVABILITY_AND_SLO.md, INFRASTRUCTURE_AND_DEPLOYMENT.md, deploy-rollback.md, BUGS.md, LESSONS_LEARNED.md, MISTAKES.md
+Verification: docker compose up (infra + observability + reference) + ./mvnw -q verify -> all profiles healthy; 169 tests, 0 failures/errors/skips; G0 runtime drills green (trace, alert-fire, rollback 18.5 s, 429 burst)
 Handoff written: yes
 ```
 

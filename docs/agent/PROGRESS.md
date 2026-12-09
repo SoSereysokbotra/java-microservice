@@ -1,6 +1,6 @@
 # Progress Board
 
-> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-09 — P0-T14 compatible dependency patches, Netty override verified (S019)
+> **Status:** LIVE — updated at the end of every session · **Owner:** current agent · **Last updated:** 2026-12-09 — P0 closed, G0 MET; P1-T1…T3 complete (S026)
 > **Rule:** this file describes what actually happened. When it disagrees with the roadmap, this file is right and the roadmap gets corrected.
 
 ---
@@ -10,12 +10,12 @@
 | Field | Value |
 |---|---|
 | Project status | `IN PROGRESS` |
-| Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T16 seed skeleton done on `feat/p0-seed-skeleton-t16`; P0-T15 merged+CI green; T17 remaining; G0 open) |
-| Last completed phase | none |
-| Current milestone | M0 Foundation |
-| Next milestone gate | G0 Platform ready |
-| Blocking issues | none (ISS-012 mitigated by ADR-0021/TD-011; local Docker unavailable so P0-T15 runtime demo/alert firing not yet exercised) |
+| Current phase | `P1` |
+| Phase status | `IN_PROGRESS` (P1 claimed 2026-12-09; P0 is DONE with G0 MET) |
+| Last completed phase | P0 — Foundation and Platform (G0 MET, 2026-12-09) |
+| Current milestone | M1 Identity |
+| Next milestone gate | G1 |
+| Blocking issues | none (ISS-012 mitigated by ADR-0021/TD-011) |
 
 ---
 
@@ -25,8 +25,8 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 88 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09: T15 merged to main (`cb38a99`, CI 48239920479 green). T16 seed skeleton verified locally (idempotent apply x2). T17 remaining. |
-| P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
+| P0 | Foundation and platform | DONE | 100 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09 (S024): 169 tests, 0 failures/errors/skips; G0 runtime drills green — trace gateway->service->DB in Tempo, deliberate 500 fired `High5xxErrorRate` with runbook, one-command rollback 18.5 s, 429 burst with `Retry-After` |
+| P1 | Edge and identity (`auth-service`) | IN_PROGRESS | 15 | G1 | `./mvnw -q -pl services/auth-service -am verify` (`test` skips `*IT`; use `verify`) | 2026-12-09 (S026): 16 tests green |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
 | P4 | Cart | NOT STARTED | 0 | G3 | `./mvnw -q -pl services/cart-service -am test` | — |
@@ -46,7 +46,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Gate | Milestone | Status | Evidence location | Signed by / date |
 |---|---|---|---|---|
-| G0 | M0 Foundation | NOT MET | `PHASE-P0.md` §6 | — |
+| G0 | M0 Foundation | MET | `PHASE-P0.md` §6 | Buffy, 2026-12-09 (S024) |
 | G1 | M1 Identity | NOT MET | `PHASE-P1.md` §6 | — |
 | G2 | M2 Read parity | NOT MET | `PHASE-P2.md` / `PHASE-P3.md` | — |
 | G3 | M3 Money safe | NOT MET | `PHASE-P5.md` / `PHASE-P6.md` | — |
@@ -75,7 +75,11 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T14 | CI pipeline with path filters and all gates | complete (S020/S021 verification): PR #3 merged to `main` (`1b4514e`), CI run 48218074125 green; scoped waiver ADR-0021/TD-011 active |
 | P0 | P0-T15 | Dashboards + three alerts + runbooks scaffolded | complete (S021): merged to `main` (`cb38a99`), CI 48239920479 green; runtime rules/dashboards verified; alert-fire drill still open under G0 |
 | P0 | P0-T16 | Seed script skeleton (idempotent, dev-profile gated) | complete (S022): `scripts/seed/dev/*` added; gated+idempotent; applied twice against local Postgres |
-| P0 | P0-T15 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining |
+| P0 | P0-T17 | `docs/agent/PROGRESS.md` initialised with all phases | complete (S023): `docs/agent/PROGRESS.md` lists P0-P13 with gate/verification columns; P0 marked `IN_PROGRESS`. |
+| P0 | P0-T15 (G0 evidence) | dashboards, alerts, runbooks exercised | complete (S024): alert fired with runbook link; trace and rollback evidence captured |
+| P1 | P1-T1 | Flyway migrations for the 7 auth tables + outbox | complete (S025): `V2__auth_schema.sql` applies §6.2 DDL on platform `V1`; `AuthSchemaIT` green |
+| P1 | P1-T2 | `User` entity, enums, BCrypt(12) encoder | complete (S025): `UserTest` + `AuthConfigurationTest` green |
+| P1 | P1-T3 | Buyer registration: validation, normalisation, `409 EMAIL_IN_USE`, code issue, `user.registered.v1` | complete (S026): `RegistrationIT` 7 tests green; `201 {message,email}`, no session |
 
 ---
 
@@ -84,7 +88,19 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 Append one block per closed phase, using the `AGENTS.md` §9 format. Newest last.
 
 ```text
-(no phases completed yet)
+Phase: P0 — Foundation and Platform
+Endpoints: 1 reference endpoint (not a product endpoint) + 1 reference-profile-only failure-drill endpoint
+BRs covered: none (platform only)
+Tests: 169 added, green (`./mvnw -q verify`)
+Test IDs green: n/a — infrastructure evidence listed in PHASE-P0.md §6
+Migrations: platform outbox_events, idempotency_keys, processed_events; reference_pings
+Events published: platform.reference.pinged.v1 (proves the outbox)
+Events consumed: reference consumer (proves the base class)
+Deviations: Q-01 Pact provider checks deferred to P6; Q-27…Q-32 defaults applied; Q-33 pgsty/minio; Q-37 + ADR-0021 scoped Trivy waiver
+Contract diff: n/a — no product API yet
+Docs updated: PHASE-P0.md, PROGRESS.md, HANDOFF.md, SESSION_LOG.md, OBSERVABILITY_AND_SLO.md, INFRASTRUCTURE_AND_DEPLOYMENT.md, deploy-rollback.md, BUGS.md, LESSONS_LEARNED.md, MISTAKES.md
+Verification: docker compose up (infra + observability + reference) + ./mvnw -q verify -> all profiles healthy; 169 tests, 0 failures/errors/skips; G0 drills green
+Handoff written: yes
 ```
 
 ---
@@ -106,11 +122,11 @@ Full register: [`ISSUES.md`](ISSUES.md).
 
 | Metric | Value |
 |---|---:|
-| Phases closed | 0 / 14 |
-| Milestone gates met | 0 / 7 |
+| Phases closed | 1 / 14 |
+| Milestone gates met | 1 / 7 |
 | Acceptance ids green | 0 / ~130 |
 | Services implemented | 0 / 19 |
-| Migrations applied | 0 |
+| Migrations applied | 2 (platform `V1` + auth `V2`; S025) |
 | Events wired | 0 / ~40 |
 | Open Q-entries | 30 open (Q-01…Q-18, Q-23…Q-32, Q-34…Q-36); Q-33 and Q-37 answered |
 | Open bugs | 0 |

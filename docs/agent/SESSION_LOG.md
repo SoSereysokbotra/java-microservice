@@ -752,3 +752,54 @@
 
 **State on exit**
 - P0-T16 skeleton complete on `feat/p0-seed-skeleton-t16`. Domain seed data intentionally deferred to owning phases. Next: commit/push T16 branch, merge on owner request per ADR-0022, then P0-T17 / remaining G0 evidence (deliberate 500 alert-fire drill, timed rollback).
+
+## S025 - 2026-12-09 - P1-T1/T2 auth schema, entity and encoder verified - Buffy
+
+**Documents read:** `AGENTS.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/agent/ISSUES.md`, `docs/phases/PHASE-P1.md`, `docs/architecture/DATA_MODEL.md`, spec §6.2 (auth-service DDL), §21.2 (shared tables).
+**Claim:** resume the in-flight P1-T1 (Flyway migrations for the 7 auth tables + outbox), then close P1-T2.
+
+**Work done**
+- Found the T1/T2 implementation already present but uncommitted on `feat/p0-t17-g0-evidence`: `services/auth-service` POM + reactor module entry, `db/migration/V2__auth_schema.sql`, `domain/User`, `UserRole`, `UserStatus`, `config/AuthConfiguration`, `repo/UserRepository`, and three test classes.
+- Verified the migration against spec §6.2 line by line: seven auth tables, `UNIQUE INDEX ux_users_email ON users (lower(email))` (BR-50), role/status `CHECK` constraints using the §19.2 values, partial unique `ux_address_default`, `UNIQUE (user_id, product_id)` on wishlist, `UNIQUE (provider, subject)` on oauth accounts. No invented columns; `oauth_accounts` matches the §6.2 sketch.
+- Confirmed Flyway numbering: services own `V2+` and load `classpath:db/platform` (platform `V1` outbox/idempotency/processed-events) first.
+- No production code changed in this session; work was verification plus registers.
+
+**Verification**
+- `./mvnw -q -pl services/auth-service -am test` -> exit 0; surefire: `AuthConfigurationTest` 1, `UserTest` 4, 0 failures/errors/skips.
+- `./mvnw -q -pl services/auth-service -am verify` -> exit 0; failsafe: `AuthSchemaIT` 4 tests, 0 failures/errors/skips. Logs show Flyway creating schema `auth`, applying `1 - platform outbox idempotency` then `2 - auth schema`, and Hibernate `ddl-auto: validate` accepting the entity mapping.
+- Testcontainers Postgres 17.12 / RabbitMQ / Redis started cleanly; Docker infra and local compose stack healthy.
+- Not run: full `./mvnw -q verify` (no cross-module change in this session).
+
+**State on exit**
+- P1-T1 and P1-T2 complete and ticked in `PHASE-P1.md`; P1 progress 10%. Next exact action: P1-T3 (buyer registration — §19.5 validation, email normalisation, `409 EMAIL_IN_USE`, verification code issue, `user.registered.v1` through the outbox).
+- Security note for T3: `User` currently exposes `getPasswordHash()`; keep it out of every response DTO and log line (A-16).
+
+## S026 - 2026-12-09 - commit P0/P1 work, implement buyer registration - Buffy
+
+**Documents read:** `AGENTS.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/agent/ISSUES.md`, `docs/phases/PHASE-P1.md`, spec §19.3 (BR-50/BR-54), §19.5, §19.6, §19.8, §20.1, Appendix A, `docs/decisions/open-questions.md`.
+**Claim:** commit the outstanding S024 G0-evidence and P1-T1/T2 changes as separate logical commits, then continue with P1-T3 (buyer registration).
+
+**Commits**
+- `e0d0f14` `P0/observability: make the G0 evidence drill actually observable (P0-T17)` - reference failure-drill endpoint, Tempo OTLP endpoints, Prometheus job + registry, image-tag rollback, P0 docs/registers.
+- `7471013` `P1/auth-service: add auth schema, User aggregate and service skeleton (P1-T1, P1-T2)` - module registration, `V2__auth_schema.sql`, entity/enums/encoder/repository, `AuthSchemaIT`/`UserTest`/`AuthConfigurationTest`, S025 registers.
+- No merge or push to `main`; the owner has not asked.
+
+**Work done (P1-T3)**
+- `POST /auth/register` (and `/api/auth`, `/api/v1/auth`) returns `201 {message,email}` with no session, per §19.6 and AUTH-1.
+- Validation per §19.5: name 2-100 after trim, email valid/≤254, password 8-72 with lower+upper+digit, confirmation match, optional phone 8-30, unknown fields rejected (strict Jackson config) -> `422 VALIDATION_ERROR`.
+- Email normalised at binding (trim + lower-case, BR-50) and checked before uniqueness; duplicate detected by pre-check and by the `ux_users_email` constraint on flush -> `409 EMAIL_IN_USE`.
+- BCrypt cost 12 hash stored; `getPasswordHash()` never placed in a DTO or log line.
+- Six-digit code (BR-54) generated with `SecureRandom`, stored only as SHA-256 hex, expires in 10 minutes.
+- `user.registered.v1` (`userId,email,name,role,locale`) and `email.requested.v1` (`template,to,locale,variables`) appended through the platform `Outbox` inside the registration transaction.
+- New `AuthExceptionHandler` renders domain and validation failures through the platform dual envelope.
+- `EmailVerificationCode` mapped with `@JdbcTypeCode(SqlTypes.CHAR)` after Hibernate `validate` rejected `CHAR(64)` against a plain `varchar` mapping (found and fixed during verification).
+
+**Verification**
+- First `./mvnw -q -pl services/auth-service -am verify` failed context startup: `Schema-validation: wrong column type ... [code_hash] found [bpchar], expecting [varchar(64)]`. Fixed the mapping, not the schema.
+- Re-run `./mvnw -q -pl services/auth-service -am verify` -> exit 0. Surefire: `AuthConfigurationTest` 1, `UserTest` 4. Failsafe: `AuthSchemaIT` 4, `RegistrationIT` 7. Total 16 tests, 0 failures/errors/skips; JaCoCo thresholds met.
+- Not run: full `./mvnw -q verify` (no cross-module change).
+
+**State on exit**
+- P1-T3 complete and ticked; P1 at 15%. T3 implementation, tests and registers are committed together in the P1-T3 commit.
+- New open questions: Q-38 (registration locale default `en`, revisit with T12), Q-39 (async email vs `503 EMAIL_NOT_CONFIGURED`, revisit with T17).
+- Next exact action: P1-T4 email verification and the session start (AUTH-1).

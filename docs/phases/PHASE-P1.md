@@ -1,6 +1,6 @@
 # Phase P1 — Edge and Identity (`auth-service`)
 
-> **Status:** READY (blocked by P0 gate) · **Milestone:** M1 · **Gate:** G1 · **Depends on:** P0 · **Effort:** ~18 person-weeks
+> **Status:** IN_PROGRESS (claimed 2026-12-09, S025) · **Milestone:** M1 · **Gate:** G1 · **Depends on:** P0 · **Effort:** ~18 person-weeks
 > **Spec:** §5.1, §8, §19.2, §19.3 (BR-50…BR-56), §19.5, §19.6, §20.1, §20.16, §21.7, §22.1 (P1), §22.2 (AUTH)
 > **Services:** `auth-service`, `notification-service` (email templates only)
 
@@ -67,9 +67,9 @@ Do not stub a fake cross-service call, and do not create a local `stores` table 
 
 | ID | Task |
 |---|---|
-| P1-T1 | Flyway migrations for all 7 auth tables + outbox |
-| P1-T2 | `User` entity, `UserRole`/`UserStatus` enums (§19.2), BCrypt(12) encoder |
-| P1-T3 | Registration (buyer): validation per §19.5, normalisation, unique constraint → `409 EMAIL_IN_USE`, code issue, `user.registered.v1` |
+| [x] P1-T1 | Flyway migrations for all 7 auth tables + outbox |
+| [x] P1-T2 | `User` entity, `UserRole`/`UserStatus` enums (§19.2), BCrypt(12) encoder |
+| [x] P1-T3 | Registration (buyer): validation per §19.5, normalisation, unique constraint → `409 EMAIL_IN_USE`, code issue, `user.registered.v1` |
 | P1-T4 | Email verification: hashed 6-digit code, 10 min, 5 attempts, session start |
 | P1-T5 | Login: lockout counters, constant-time compare, `expectedRole`, cookies + body token alias |
 | P1-T6 | Refresh rotation with reuse detection revoking the family |
@@ -87,6 +87,10 @@ Do not stub a fake cross-service call, and do not create a local `stores` table 
 | P1-T18 | Token bridge: legacy stack validates the new RS256 public key; documented + tested |
 | P1-T19 | Seed users (spec §22.3) dev-profile gated, idempotent |
 | P1-T20 | OpenAPI export + contract fixtures for every auth response shape |
+
+**Evidence (S026):** T3 — `POST /auth/register` (also `/api/auth` and `/api/v1/auth`) validates per §19.5 (`RegisterRequest`), trims/lower-cases the email before validation, trims name/phone, rejects unknown fields (`spring.jackson.deserialization.fail-on-unknown-properties`), maps the duplicate (pre-check and `ux_users_email` flush race) to `409 EMAIL_IN_USE`, inserts the BUYER with BCrypt(12), issues a SHA-256-hashed 6-digit code valid 10 minutes (BR-54), and appends `user.registered.v1` plus `email.requested.v1` in the same transaction. Returns `201 {message,email}` with no session (AUTH-1). Covered by `RegistrationIT` (7 tests: success + code/events, duplicate case-insensitivity, normalisation, weak password, confirmation mismatch, unknown field, legacy prefix).
+
+**Evidence (S025):** T1 — `services/auth-service/src/main/resources/db/migration/V2__auth_schema.sql` materialises §6.2 auth DDL verbatim (`users`, `refresh_tokens`, `password_reset_tokens`, `email_verification_codes`, `oauth_accounts`, `user_addresses`, `wishlist_items`) on top of the platform `V1` outbox/idempotency/processed-events migration; `spring.flyway.locations` = `classpath:db/platform,classpath:db/migration`. T2 — `domain/User`, `UserRole`, `UserStatus` (§19.2 values `BUYER/SELLER/ADMIN`, `ACTIVE/SUSPENDED`), `AuthConfiguration` provides BCrypt cost 12 and the UUIDv7 `IdGenerator`. Covered by `AuthSchemaIT` (4 tests), `UserTest` (4), `AuthConfigurationTest` (1).
 
 ---
 
