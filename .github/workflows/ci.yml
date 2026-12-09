@@ -218,4 +218,3 @@ jobs:
           ignore-unfixed: false
           trivyignores: deploy/ci/trivy-waivers.txt
           exit-code: '1'
-
