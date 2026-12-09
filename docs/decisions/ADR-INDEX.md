@@ -39,8 +39,9 @@ Adding a decision: copy [`ADR-TEMPLATE.md`](ADR-TEMPLATE.md), number it next in 
 | 0017 | Service module structure (resolves §11.3 vs §23.3) | Accepted | this document set |
 | 0018 | Phase plan reconciliation (§10 milestones vs §22.1 P0–P13) | Accepted | this document set |
 | 0019 | Dual error-envelope implementation | Accepted | this document set |
-| 0020 | Branch and commit discipline | Accepted | this document set |
+| 0020 | Branch and commit discipline | Partly superseded by 0022 (rules 2, 5) | this document set |
 | 0021 | Scoped, expiring waiver for unfixable container findings (Q-37a) | Accepted | this document set |
+| 0022 | Direct merge to `main` without a pull request | Accepted | this document set |
 
 ---
 
@@ -143,6 +144,7 @@ Adding a decision: copy [`ADR-TEMPLATE.md`](ADR-TEMPLATE.md), number it next in 
 | 0019 — Dual error-envelope implementation | [`ADR-0019-dual-error-envelope.md`](ADR-0019-dual-error-envelope.md) |
 | 0020 — Branch and commit discipline | [`ADR-0020-branch-and-commit-discipline.md`](ADR-0020-branch-and-commit-discipline.md) |
 | 0021 — Scoped, expiring waiver for unfixable container findings | [`ADR-0021-scoped-vulnerability-waiver.md`](ADR-0021-scoped-vulnerability-waiver.md) |
+| 0022 — Direct merge to `main` without a pull request | [`ADR-0022-direct-merge-to-main.md`](ADR-0022-direct-merge-to-main.md) |
 
 ---
 

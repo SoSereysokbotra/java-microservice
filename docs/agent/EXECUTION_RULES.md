@@ -63,11 +63,11 @@ Skipping step 4 is the most common cause of "my change broke something unrelated
 
 ## 5. Change discipline
 
-- Branch from the latest `main` on a short-lived topic branch. Use `feat/<phase>-<scope>-<task>`, `fix/<phase>-<scope>-<task>`, `docs/<scope>`, or `chore/<scope>`; for example, `feat/p0-platform-test-t8`. Do not commit or push directly to `main`, and do not create a long-lived `develop` branch.
+- Branch from the latest `main` on a short-lived topic branch. Use `feat/<phase>-<scope>-<task>`, `fix/<phase>-<scope>-<task>`, `docs/<scope>`, or `chore/<scope>`; for example, `feat/p0-platform-test-t8`. Do not commit work-in-progress on `main`, and do not create a long-lived `develop` branch.
 - Commit granularity: one independently reviewable logical change and rollback unit. Include the implementation, its tests, and required docs in the same commit when they form one outcome. Do not make one commit per file, and do not combine unrelated changes. Split independent outcomes into separate commits; keep a multi-file change together when reverting only some files would leave the feature broken.
 - Commit message: `<phase>/<service>: <imperative summary> (<BR, endpoint, or task id>)`, for example `P5/order-service: enforce cancel releases stock once (BR-11, ORD-9)`.
-- Pull request scope: one task or tightly coupled outcome. CI and review must pass before merge. Squash-merge a single coherent PR to `main`; split work into multiple PRs first when its outcomes need independent rollback. Never force-push a shared branch.
-- Rationale and examples: [`../decisions/ADR-0020-branch-and-commit-discipline.md`](../decisions/ADR-0020-branch-and-commit-discipline.md).
+- Merge: when the owner asks, squash-merge the finished branch into an up-to-date local `main` (`git merge --squash`), commit once in the format above, and push `main` directly; a pull request is optional. Before pushing, run `./mvnw -q verify` (or, without Docker, `./mvnw -q -DskipITs test` and `git diff --check`) and record the real result. After pushing, check the CI run for that commit; a red `main` is fixed or reverted before any other work. Scope: one task or tightly coupled outcome; split first when outcomes need independent rollback. Never force-push `main` or a shared branch.
+- Rationale and examples: [`../decisions/ADR-0020-branch-and-commit-discipline.md`](../decisions/ADR-0020-branch-and-commit-discipline.md) (naming, commits) and [`../decisions/ADR-0022-direct-merge-to-main.md`](../decisions/ADR-0022-direct-merge-to-main.md) (direct merge).
 - Never mix a functional change with a reformat, rename or dependency bump.
 - Never edit an applied Flyway migration.
 - Never change a test to match wrong behaviour. If the implementation is right and the test is wrong, fix the test and say why in the commit; if the test encodes a spec rule, the spec wins.

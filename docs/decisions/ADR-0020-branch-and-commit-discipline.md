@@ -1,7 +1,7 @@
 # ADR-0020 — Branch and commit discipline
 
-> **Status:** Accepted · **Date:** 2026-12-08
-> **Deciders:** Project owner · **Supersedes:** none · **Superseded by:** —
+> **Status:** Partly superseded — rules 2 and 5 (PR-only merge) replaced by ADR-0022 on 2026-12-09; rules 1, 3, 4 remain in force · **Date:** 2026-12-08
+> **Deciders:** Project owner · **Supersedes:** none · **Superseded by:** [ADR-0022](ADR-0022-direct-merge-to-main.md) (rules 2 and 5)
 > **Affects:** `AGENTS.md` §11, `docs/agent/EXECUTION_RULES.md` §5, `docs/quality/DEFINITION_OF_DONE.md` §2
 
 ## Context
