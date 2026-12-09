@@ -36,6 +36,8 @@ docker compose -f deploy/compose/docker-compose.dev.yml up -d --wait
 
 Every container has a health check (`--wait` blocks until all are healthy) and every port binds to `127.0.0.1`. Credentials come from `deploy/compose/.env` (copied from the committed `.env.example`, local-only values).
 
+Observability scaffold (P0-T15): `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d` starts Prometheus (`:9090`), Grafana (`:3001`, admin/admin by default), Loki (`:3100`), Tempo (`:3200`, OTLP HTTP `:4318`), and Promtail. Dashboards/alerts are provisioned from `deploy/observability/`; every Prometheus alert rule carries a `runbook` annotation.
+
 Services run **from the IDE**, not in containers, during development: hot reload and debugger attachment matter more than parity, which the integration tests provide. One command must bring up every dependency; a clean checkout passes `./mvnw -q verify` with only Docker running (spec §23.6). `verify` runs unit tests (Surefire, `*Test`) and Testcontainers integration tests (Failsafe, `*IT`, enabled in the root POM since P0-T6).
 
 The Eureka discovery server runs standalone on port `8761`; it does not register itself or query a peer registry. Both control-plane apps use graceful shutdown and expose liveness/readiness probes. Eureka's health endpoint is `/actuator/health`, and the registry API is `/eureka/**`. Keep the registry reachable only from the private service network in shared environments.
