@@ -1,4 +1,4 @@
-# Phase P0 — Foundation and Platform
+﻿# Phase P0 — Foundation and Platform
 
 > **Status:** IN_PROGRESS · **Milestone:** M0 · **Gate:** G0 · **Depends on:** — · **Effort:** ~12 person-weeks
 > **Spec:** §11.1, §11.2, §11.7, §11.8, §13, §14, §21.2, §22.1 (P0), §23.6
@@ -58,8 +58,8 @@ No domain tables, no auth, no product endpoints, no seed catalogue beyond what t
 | [x] P0-T11 | `discovery-server` and `config-server` running | Done (S015): standalone Eureka and Git-backed Config Server; graceful shutdown and liveness/readiness probes; registry/config retrieval integration tests pass; config repository layout and secret boundaries documented |
 | [x] P0-T12 | Gateway skeleton with `legacy` default route, CORS, rate limit, correlation id | Done (S016): Spring Cloud Gateway catch-all legacy route; configured credentialed CORS; cookie mutation same-origin guard; distributed Redis/Bucket4j 300/15 min plus conservative local Bucket4j fallback; optional tolerant RS256 pre-check and trusted-header replacement; generated/propagated correlation IDs; `/internal/**` rejected. `GatewayRouteIT` (5) and `Bucket4jRateLimiterTest` pass |
 | [x] P0-T13 | Reference service end to end | Done (S017): opt-in container health, POST ping, transactional state + outbox publish, propagated trace verified; gateway route and schema isolation proof included |
-| P0-T14 | CI pipeline with path filters and all gates | Implementation on PR #3. Compatible overrides (Jackson 2.21.8, pgJDBC 42.7.15, RabbitMQ client 5.36.0, Tomcat 10.1.61, Netty 4.1.139.Final) removed the earlier findings; the two remaining critical Spring Framework 6.2.19 CVEs (`CVE-2026-47884`, `CVE-2026-47890`) have no 6.2-line fix (Q-37a). User approved a scoped expiring waiver (option 2): ADR-0021 + `deploy/ci/trivy-waivers.txt` waive only those two ids; CI prints an unrestricted report, then fails closed on any other HIGH/CRITICAL finding. T14 completes when PR #3 CI is green and the PR is merged (ISS-012/TD-011). |
-| P0-T15 | Dashboards + three alerts + runbooks scaffolded | Each alert links to a runbook |
+| [x] P0-T14 | CI pipeline with path filters and all gates | Done (S018-S020): PR #3 merged to `main` (`1b4514e`, 2026-12-09). CI run 48218074125 green. Scoped waiver (ADR-0021) covers only CVE-2026-47884/CVE-2026-47890 until 2027-06-30; gate remains fail-closed otherwise (ISS-012/TD-011). |
+| [ ] P0-T15 | Dashboards + three alerts + runbooks scaffolded | Scaffolded (S021): 4 Grafana dashboards (`deploy/observability/grafana/dashboards/*.json`), 3 Prometheus alerts with `runbook` annotations (`deploy/observability/prometheus/alerts.yml`), 8 runbooks scaffolded in `docs/ops/` and mapped in `RUNBOOK_INDEX.md`. Observability compose profile added (`prometheus/grafana/loki/tempo/promtail`). **Runtime demo / alert-fire evidence pending Docker.** |
 | P0-T16 | Seed script skeleton (idempotent, dev-profile gated) | Full seed lands in the phase that needs it |
 | P0-T17 | `docs/agent/PROGRESS.md` initialised with all phases | P0 set `IN_PROGRESS` |
 

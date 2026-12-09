@@ -1,0 +1,20 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "panels": [
+    {"type": "text", "title": "Purpose", "gridPos": {"h": 3, "w": 24, "x": 0, "y": 0},
+     "options": {"content": "Catalog quality: zero-result rate, payload size, latency. Populates as catalog-service lands (P2)."}},
+    {"type": "timeseries", "title": "Product Request P95 (s)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 3},
+     "targets": [{"expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=~\".*products.*\"}[5m])) by (le))", "refId": "A"}]},
+    {"type": "timeseries", "title": "Search Zero-result Rate", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 3},
+     "targets": [{"expr": "sum(rate(search_zero_result_total[5m])) / clamp_min(sum(rate(search_requests_total[5m])),0.001)", "refId": "A"}]},
+    {"type": "timeseries", "title": "Catalog Payload Bytes", "gridPos": {"h": 8, "w": 24, "x": 0, "y": 11},
+     "targets": [{"expr": "histogram_quantile(0.95, sum(rate(catalog_payload_bytes_bucket[5m])) by (le, route))", "refId": "A"}]}
+  ],
+  "schemaVersion": 39,
+  "tags": ["khmercraft", "catalog"],
+  "time": {"from": "now-30m", "to": "now"},
+  "title": "KhmerCraft Catalog Quality",
+  "uid": "khmercraft-catalog-quality",
+  "version": 1
+}

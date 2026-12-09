@@ -686,3 +686,48 @@
 
 **State on exit**
 - Waiver implementation committed/pushed on `feat/p0-ci-t14` (see commit). T14 remains open until PR #3 CI is green with the waiver in place and the PR is merged; do not start P15 before that.
+
+## S021 - 2026-12-09 - P0-T14 merge verified; P0-T15 dashboards/alerts/runbooks scaffolded - Codex
+
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/phases/PHASE-P0.md`, `docs/architecture/OBSERVABILITY_AND_SLO.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/ops/RUNBOOK_TEMPLATE.md`, `docs/ops/database.md`.
+**Claim:** verify PR #3 merge state (T14 gate), sync `main`, then start P0-T15 scaffold on a new branch from `main`.
+
+**Work done**
+- Verified PR #3 merged (GitHub API): state `closed`, merged_at `2026-12-09T04:45:58Z`, merge commit/head `1b4514e279d7b1be10dacdd64bee90268435117b`. `origin/main` points to same commit; local `main` fast-forwarded/synced and local `feat/p0-ci-t14` deleted.
+- Created `feat/p0-dashboards-alerts-t15` from synced `main`.
+- Scaffolded observability stack in compose (`--profile observability`): Prometheus, Grafana, Loki, Tempo (OTLP 4318), Promtail, with pinned images, healthchecks, localhost-only ports, and provisioned config mounts.
+- Added Prometheus config + 3 baseline alert rules (`ServiceDown`, `OutboxBacklog`, `High5xxErrorRate`) each carrying a `runbook` annotation. Added Grafana datasource/dashboard provisioning and 4 dashboards (platform-health, checkout-funnel, money, catalog-quality).
+- Created 7 missing runbooks from template (`deploy-rollback`, `messaging`, `payments`, `orders`, `payouts`, `security`, `data-repair`) and updated `RUNBOOK_INDEX.md` to map all 8 required runbooks and the P0 baseline alerts.
+- Updated `OBSERVABILITY_AND_SLO.md` and `INFRASTRUCTURE_AND_DEPLOYMENT.md` with concrete scaffold locations/commands. Updated `PHASE-P0.md`/`PROGRESS.md` to record T14 merged evidence and T15 scaffold progress.
+
+**Verification**
+- `git fetch origin main`; `git switch main`; `git pull --ff-only origin main` - synced to `1b4514e`.
+- `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability config --quiet` - exit 0.
+- Python YAML/JSON parse check for all new observability configs/dashboards - ok.
+- `git diff --check` on T15 files - exit 0 (LF/CRLF warnings only).
+- Runtime (Docker became available): `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d --wait` brought up prometheus/grafana/loki/promtail healthy; tempo initially crashed (`mkdir /tmp/tempo/traces: permission denied` on named volume). Fixed by running tempo as `user: "0:0"` in dev compose (`9e418c1`), after which tempo became healthy.
+- Prometheus rules API (`/api/v1/rules`) shows 3 loaded alerts, all `health: ok`, each with `runbook` annotation: `ServiceDown` -> `docs/ops/deploy-rollback.md`, `OutboxBacklog` -> `docs/ops/messaging.md`, `High5xxErrorRate` -> `docs/ops/deploy-rollback.md`.
+- Grafana `/api/health` = ok (11.6.0). Datasources provisioned: Prometheus (default), Loki, Tempo. Dashboards provisioned: `khmercraft-platform-health`, `khmercraft-checkout-funnel`, `khmercraft-money`, `khmercraft-catalog-quality`.
+- Prometheus target `prometheus:9090` = up.
+- Not run: deliberate-500 alert-fire demo (G0 evidence) / `mvnw verify` (no Java code changed).
+
+**State on exit**
+- P0-T14 merged/green. P0-T15 scaffold + runtime config evidence captured on `feat/p0-dashboards-alerts-t15` (pushed). Remaining for full G0/T15 confidence: deliberate alert-fire demo + timed rollback evidence; P0-T16/T17 still open. Next: merge T15 branch when owner asks (AGENTS now allows squash-merge to local main + push main), then start P0-T16.
+
+## S022 - 2026-12-09 - Replace PR-only merge rule with direct merge to `main` (ADR-0022) - Claude
+
+**Documents read:** `AGENTS.md`, `docs/agent/HANDOFF.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/agent/PROGRESS.md` (P0 rows), `docs/agent/EXECUTION_RULES.md` §5, `docs/decisions/ADR-0020-branch-and-commit-discipline.md`, `docs/decisions/ADR-0021-scoped-vulnerability-waiver.md`, `docs/decisions/ADR-INDEX.md`, `docs/quality/DEFINITION_OF_DONE.md` §2, `docs/quality/QUALITY_GATES.md` §3, `.github/workflows/ci.yml` (triggers/jobs).
+**Claim:** owner request - let the agent merge to `main` directly instead of through PRs (GitHub CLI is not authenticated, so PRs needed manual merges).
+
+**Work done**
+- Agent advised that PR-gated CI caught a real defect on P0-T14 (`960bd13`); owner chose direct merge anyway.
+- Added ADR-0022: topic branches stay; agent squash-merges into `main` and pushes when the owner asks; local verification before push; CI on the `main` commit checked after; never force-push `main`. Supersedes ADR-0020 rules 2 and 5 only.
+- Updated `AGENTS.md` §11, `EXECUTION_RULES.md` §5, `DEFINITION_OF_DONE.md` L1, `QUALITY_GATES.md` §3 (dependency review is PR-only and is skipped on direct pushes), ADR-0020 status, ADR index.
+- First use of the rule: branch `docs/adr-0022-direct-main` squash-merged into `main` as `371dd9d` and pushed; branch deleted.
+
+**Verification**
+- `git diff --cached --check` - exit 0. Docs-only change; Maven not run.
+- CI run 48237854546 on `371dd9d` (push to `main`) - `completed` / `success` (public GitHub API).
+
+**State on exit**
+- `main` at `371dd9d`. P0-T15 unchanged on `feat/p0-dashboards-alerts-t15` (runtime evidence still pending Docker); it can now be merged directly when the owner asks.

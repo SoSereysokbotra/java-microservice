@@ -95,6 +95,8 @@ Cardinality discipline: never put a user id, order id or raw search term on a me
 
 Each dashboard answers one question, links to its runbook, and is checked at every phase gate for the services that exist.
 
+P0 scaffold (concrete files): Grafana provisioning in `deploy/observability/grafana/` with four dashboards (`platform-health.json`, `checkout-funnel.json`, `money.json`, `catalog-quality.json`). Prometheus rules in `deploy/observability/prometheus/alerts.yml` (each alert carries a `runbook` annotation). Local stack: `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability up -d` (Prometheus :9090, Grafana :3001, Loki :3100, Tempo :3200/OTLP :4318).
+
 ### 6.1 Platform health
 Request rate, error rate, p50/p95/p99 per service; saturation (CPU, heap, pool); dependency health; consumer lag; outbox backlog; breaker states.
 

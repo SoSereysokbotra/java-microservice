@@ -1,0 +1,24 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "panels": [
+    {"type": "text", "title": "Purpose", "gridPos": {"h": 3, "w": 24, "x": 0, "y": 0},
+     "options": {"content": "Money view: GMV, refunds, payouts, settlement diff, webhooks. Populates as order/payment/payout services land (P5-P9)."}},
+    {"type": "timeseries", "title": "Order Value / GMV (USD)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 3},
+     "targets": [{"expr": "sum(rate(order_value_total[5m])) by (currency)", "refId": "A"}]},
+    {"type": "timeseries", "title": "Payment Webhooks (by result)", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 3},
+     "targets": [{"expr": "sum(rate(payment_webhook_total[5m])) by (result)", "refId": "A"}]},
+    {"type": "stat", "title": "Settlement Diff (must be 0)", "gridPos": {"h": 6, "w": 8, "x": 0, "y": 11},
+     "targets": [{"expr": "sum(payment_settlement_diff_amount)", "refId": "A"}]},
+    {"type": "stat", "title": "Payouts Pending", "gridPos": {"h": 6, "w": 8, "x": 8, "y": 11},
+     "targets": [{"expr": "sum(payouts_pending_total)", "refId": "A"}]},
+    {"type": "stat", "title": "Outbox Unpublished", "gridPos": {"h": 6, "w": 8, "x": 16, "y": 11},
+     "targets": [{"expr": "sum(outbox_unpublished_total)", "refId": "A"}]}
+  ],
+  "schemaVersion": 39,
+  "tags": ["khmercraft", "money"],
+  "time": {"from": "now-30m", "to": "now"},
+  "title": "KhmerCraft Money",
+  "uid": "khmercraft-money",
+  "version": 1
+}
