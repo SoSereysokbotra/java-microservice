@@ -686,3 +686,26 @@
 
 **State on exit**
 - Waiver implementation committed/pushed on `feat/p0-ci-t14` (see commit). T14 remains open until PR #3 CI is green with the waiver in place and the PR is merged; do not start P15 before that.
+
+## S021 - 2026-12-09 - P0-T14 merge verified; P0-T15 dashboards/alerts/runbooks scaffolded - Codex
+
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/phases/PHASE-P0.md`, `docs/architecture/OBSERVABILITY_AND_SLO.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/ops/RUNBOOK_INDEX.md`, `docs/ops/RUNBOOK_TEMPLATE.md`, `docs/ops/database.md`.
+**Claim:** verify PR #3 merge state (T14 gate), sync `main`, then start P0-T15 scaffold on a new branch from `main`.
+
+**Work done**
+- Verified PR #3 merged (GitHub API): state `closed`, merged_at `2026-12-09T04:45:58Z`, merge commit/head `1b4514e279d7b1be10dacdd64bee90268435117b`. `origin/main` points to same commit; local `main` fast-forwarded/synced and local `feat/p0-ci-t14` deleted.
+- Created `feat/p0-dashboards-alerts-t15` from synced `main`.
+- Scaffolded observability stack in compose (`--profile observability`): Prometheus, Grafana, Loki, Tempo (OTLP 4318), Promtail, with pinned images, healthchecks, localhost-only ports, and provisioned config mounts.
+- Added Prometheus config + 3 baseline alert rules (`ServiceDown`, `OutboxBacklog`, `High5xxErrorRate`) each carrying a `runbook` annotation. Added Grafana datasource/dashboard provisioning and 4 dashboards (platform-health, checkout-funnel, money, catalog-quality).
+- Created 7 missing runbooks from template (`deploy-rollback`, `messaging`, `payments`, `orders`, `payouts`, `security`, `data-repair`) and updated `RUNBOOK_INDEX.md` to map all 8 required runbooks and the P0 baseline alerts.
+- Updated `OBSERVABILITY_AND_SLO.md` and `INFRASTRUCTURE_AND_DEPLOYMENT.md` with concrete scaffold locations/commands. Updated `PHASE-P0.md`/`PROGRESS.md` to record T14 merged evidence and T15 scaffold progress.
+
+**Verification**
+- `git fetch origin main`; `git switch main`; `git pull --ff-only origin main` - synced to `1b4514e`.
+- `docker compose -f deploy/compose/docker-compose.dev.yml --profile observability config --quiet` - exit 0.
+- Python YAML/JSON parse check for all new observability configs/dashboards - ok.
+- `git diff --check` on T15 files - exit 0 (LF/CRLF warnings only).
+- Not run: observability runtime bring-up / dashboard+alert visual proof (Docker daemon unavailable: `dockerDesktopLinuxEngine` pipe missing). Not run: `mvnw verify` (no Java code changed; Docker unavailable for Testcontainers ITs).
+
+**State on exit**
+- P0-T14 is merged/green (gate evidence recorded). P0-T15 scaffold is local/uncommitted on `feat/p0-dashboards-alerts-t15`; runtime demo still needed when Docker is available. Next: commit/push/open PR for T15, capture runtime evidence if possible, then proceed to P0-T16 after merge.

@@ -1,6 +1,6 @@
 # Operational Runbook Index
 
-> **Status:** ACTIVE (structure) · **Owner:** SRE · **Last reviewed:** P0 planning audit
+> **Status:** ACTIVE (structure) · **Owner:** SRE · **Last reviewed:** P0-T15 (2026-12-09)
 > **Rule:** an alert without a runbook is deleted; a runbook without an owner is a wish. Every paging alert in [`../architecture/OBSERVABILITY_AND_SLO.md`](../architecture/OBSERVABILITY_AND_SLO.md) §7 maps to exactly one row here.
 
 ---
@@ -11,20 +11,20 @@ Each is a file in this directory, written from [`RUNBOOK_TEMPLATE.md`](RUNBOOK_T
 
 | # | Runbook | File | Answers | Owner | Required by | Status |
 |---:|---|---|---|---|---|---|
-| 1 | Deploy and rollback | `deploy-rollback.md` | How do I undo this release, and what does it cost? | SRE | P0 / G0 | TODO — structure only |
-| 2 | Database failover and restore | `database.md` | Is the primary down, how do I PITR, how do I verify the restore? | SRE | P0 / G0 | DRAFT — role isolation and connection budget documented |
-| 3 | Messaging: DLQ, replay, outbox backlog | `messaging.md` | Are side effects stuck; how do I replay without duplicating? | Platform | P0 / G0 | TODO — structure only |
-| 4 | Payments and settlement | `payments.md` | Is money wrong, and how do I stop the bleeding safely? | Payment owner + SRE | P6 / G3 | TODO |
-| 5 | Orders: stuck sagas, stock repair | `orders.md` | Is an order stuck, and how do I repair stock without overselling? | Order owner | P5 / G3 | TODO |
-| 6 | Payouts | `payouts.md` | Was a seller paid twice or not at all? | Payout owner | P9 / G4 | TODO |
-| 7 | Security incident | `security.md` | Is a key or token compromised; what is the revocation order? | Security | P1 / G1 | TODO — structure only |
-| 8 | Data repair | `data-repair.md` | A bad migration or an ETL bug corrupted rows; how do I fix forward? | Data owner | P13 / G6 | TODO |
+| 1 | Deploy and rollback | `deploy-rollback.md` | How do I undo this release, and what does it cost? | SRE | P0 / G0 | DRAFT |
+| 2 | Database failover and restore | `database.md` | Is the primary down, how do I PITR, how do I verify the restore? | SRE | P0 / G0 | DRAFT (role isolation/connection budget documented) |
+| 3 | Messaging: DLQ, replay, outbox backlog | `messaging.md` | Are side effects stuck; how do I replay without duplicating? | Platform | P0 / G0 | DRAFT |
+| 4 | Payments and settlement | `payments.md` | Is money wrong, and how do I stop the bleeding safely? | Payment owner + SRE | P6 / G3 | DRAFT |
+| 5 | Orders: stuck sagas, stock repair | `orders.md` | Is an order stuck, and how do I repair stock without overselling? | Order owner | P5 / G3 | DRAFT |
+| 6 | Payouts | `payouts.md` | Was a seller paid twice or not at all? | Payout owner | P9 / G4 | DRAFT |
+| 7 | Security incident | `security.md` | Is a key or token compromised; what is the revocation order? | Security | P1 / G1 | DRAFT |
+| 8 | Data repair | `data-repair.md` | A bad migration or an ETL bug corrupted rows; how do I fix forward? | Data owner | P13 / G6 | DRAFT |
 
 A runbook is **usable** only when someone who did not write it has executed it in staging. Mark `EXERCISED` with the date and the person; until then it is a draft.
 
 ---
 
-## 2. Alert → runbook mapping
+## 2. Alert -> runbook mapping
 
 | Alert (see `OBSERVABILITY_AND_SLO.md` §7) | Severity | Runbook |
 |---|---|---|
@@ -41,6 +41,8 @@ A runbook is **usable** only when someone who did not write it has executed it i
 | Deploy gone wrong | Page | `deploy-rollback.md` |
 | Suspected key/token compromise | Page | `security.md` |
 | Double payout / ledger imbalance | Page | `payouts.md` |
+
+P0 baseline Prometheus rules (`deploy/observability/prometheus/alerts.yml`): `ServiceDown` -> `deploy-rollback.md`; `OutboxBacklog` -> `messaging.md`; `High5xxErrorRate` -> `deploy-rollback.md`. Each rule carries a `runbook` annotation.
 
 ---
 

@@ -1,0 +1,20 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "panels": [
+    {"type": "text", "title": "Purpose", "gridPos": {"h": 3, "w": 24, "x": 0, "y": 0},
+     "options": {"content": "Checkout funnel: cart -> checkout -> order placed -> payment initiated -> settled -> delivered. Metrics populate as order/payment services land (P4-P6)."}},
+    {"type": "timeseries", "title": "Orders Created (by status)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 3},
+     "targets": [{"expr": "sum(rate(orders_created_total[5m])) by (status)", "refId": "A"}]},
+    {"type": "timeseries", "title": "Order Value (USD)", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 3},
+     "targets": [{"expr": "sum(rate(order_value_total[5m])) by (currency)", "refId": "A"}]},
+    {"type": "timeseries", "title": "Checkout HTTP Errors", "gridPos": {"h": 8, "w": 24, "x": 0, "y": 11},
+     "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{uri=~\".*(cart|order|checkout).*\",status=~\"5..\"}[5m])) by (service,uri)", "refId": "A"}]}
+  ],
+  "schemaVersion": 39,
+  "tags": ["khmercraft", "checkout"],
+  "time": {"from": "now-30m", "to": "now"},
+  "title": "KhmerCraft Checkout Funnel",
+  "uid": "khmercraft-checkout-funnel",
+  "version": 1
+}

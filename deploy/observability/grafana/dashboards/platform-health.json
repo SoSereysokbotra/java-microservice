@@ -1,0 +1,22 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "panels": [
+    {"type": "stat", "title": "Targets Up", "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+     "targets": [{"expr": "sum(up{job=~\"khmercraft-.*\"})", "refId": "A"}]},
+    {"type": "timeseries", "title": "HTTP Request Rate", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+     "targets": [{"expr": "sum(rate(http_server_requests_seconds_count[5m])) by (service)", "refId": "A"}]},
+    {"type": "timeseries", "title": "HTTP 5xx Rate", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+     "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) by (service)", "refId": "A"}]},
+    {"type": "timeseries", "title": "P95 Latency (s)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+     "targets": [{"expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le, service))", "refId": "A"}]},
+    {"type": "timeseries", "title": "JVM Heap Used", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+     "targets": [{"expr": "sum(jvm_memory_used_bytes{area=\"heap\"}) by (service)", "refId": "A"}]}
+  ],
+  "schemaVersion": 39,
+  "tags": ["khmercraft", "platform"],
+  "time": {"from": "now-30m", "to": "now"},
+  "title": "KhmerCraft Platform Health",
+  "uid": "khmercraft-platform-health",
+  "version": 1
+}
