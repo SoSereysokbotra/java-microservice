@@ -731,3 +731,24 @@
 
 **State on exit**
 - `main` at `371dd9d`. P0-T15 unchanged on `feat/p0-dashboards-alerts-t15` (runtime evidence still pending Docker); it can now be merged directly when the owner asks.
+
+## S022 - 2026-12-09 - P0-T16 dev seed skeleton (idempotent, dev-profile gated) - Codex
+
+**Documents read:** `AGENTS.md`, `ENGINEERING_STANDARDS.md`, `docs/README.md`, `docs/agent/PROGRESS.md`, `docs/agent/HANDOFF.md`, `docs/agent/EXECUTION_RULES.md`, `docs/agent/SESSION_LOG.md` (tail), `docs/phases/PHASE-P0.md`, `docs/architecture/INFRASTRUCTURE_AND_DEPLOYMENT.md`, `docs/quality/TEST_STRATEGY.md`, spec §22.3.
+**Claim:** P0-T16 seed script skeleton (idempotent, dev-profile gated) on `feat/p0-seed-skeleton-t16` from `main`.
+
+**Work done**
+- Added `scripts/seed/dev/README.md` documenting purpose/rules and spec §22.3 data ownership.
+- Added `scripts/seed/dev/seed-dev.sql` (idempotent): inserts a fixed reference-service ping row only when `reference_service.reference_pings` exists (`ON CONFLICT DO NOTHING`); includes TODO blocks for P1/P2/P3/P6/P9 domain seed data. No domain schemas/tables created.
+- Added gated runners `scripts/seed/dev/run-seed-dev.ps1` and `scripts/seed/dev/run-seed-dev.sh` (refuse unless `KC_SEED_PROFILE=dev`; load local `.env`; apply SQL via `docker compose exec postgres psql`).
+- Updated `docs/phases/PHASE-P0.md` and `docs/agent/PROGRESS.md` for P0-T16.
+
+**Verification**
+- `docker compose -f deploy/compose/docker-compose.dev.yml ps postgres` - healthy.
+- `$env:KC_SEED_PROFILE='dev'; ./scripts/seed/dev/run-seed-dev.ps1` - exit 0 (`BEGIN/DO/COMMIT`).
+- Second run same command - exit 0 (idempotent, no duplicate). DB check: fixed row `00000000-0000-7000-8000-000000000001` present in `reference_service.reference_pings`.
+- `$env:KC_SEED_PROFILE='prod'` run refused as expected.
+- Not run: `mvnw verify` (no Java code changed).
+
+**State on exit**
+- P0-T16 skeleton complete on `feat/p0-seed-skeleton-t16`. Domain seed data intentionally deferred to owning phases. Next: commit/push T16 branch, merge on owner request per ADR-0022, then P0-T17 / remaining G0 evidence (deliberate 500 alert-fire drill, timed rollback).
