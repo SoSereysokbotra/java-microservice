@@ -11,7 +11,7 @@
 |---|---|
 | Project status | `IN PROGRESS` |
 | Current phase | `P0` |
-| Phase status | `IN_PROGRESS` (P0-T14 merged/green; P0-T15 scaffolded on `feat/p0-dashboards-alerts-t15`, runtime demo pending Docker; G0 remains open) |
+| Phase status | `IN_PROGRESS` (P0-T16 seed skeleton done on `feat/p0-seed-skeleton-t16`; P0-T15 merged+CI green; T17 remaining; G0 open) |
 | Last completed phase | none |
 | Current milestone | M0 Foundation |
 | Next milestone gate | G0 Platform ready |
@@ -25,7 +25,7 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 
 | Phase | Name | Status | % | Gate | Verification command | Last verified |
 |---|---|---|---:|---|---|---|
-| P0 | Foundation and platform | IN_PROGRESS | 82 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09: PR #3 merged (`1b4514e`), CI run 48218074125 green (T14). T15 scaffold committed locally on `feat/p0-dashboards-alerts-t15`; config/JSON/YAML validated, runtime demo pending Docker. |
+| P0 | Foundation and platform | IN_PROGRESS | 88 | G0 | `docker compose up` + `./mvnw -q verify` | 2026-12-09: T15 merged to main (`cb38a99`, CI 48239920479 green). T16 seed skeleton verified locally (idempotent apply x2). T17 remaining. |
 | P1 | Edge and identity (`auth-service`) | NOT STARTED | 0 | G1 | `./mvnw -q -pl services/auth-service -am test` | — |
 | P2 | Catalog read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/catalog-service -am test` | — |
 | P3 | Store read path | NOT STARTED | 0 | G2 | `./mvnw -q -pl services/store-service -am test` | — |
@@ -73,7 +73,8 @@ Legend: `NOT STARTED` · `READY` (dependencies met) · `IN_PROGRESS` · `BLOCKED
 | P0 | P0-T12 | Reactive gateway skeleton, CORS, same-origin CSRF guard, Redis/Bucket4j rate limits, correlation id and optional JWT pre-check | complete (S016; 5 integration + 1 unit test green) |
 | P0 | P0-T13 | Reference service end-to-end harness | complete (S017; 169 full-reactor tests green) |
 | P0 | P0-T14 | CI pipeline with path filters and all gates | complete (S020/S021 verification): PR #3 merged to `main` (`1b4514e`), CI run 48218074125 green; scoped waiver ADR-0021/TD-011 active |
-| P0 | P0-T15 | Dashboards + three alerts + runbooks scaffolded | in progress (S021): scaffolded on `feat/p0-dashboards-alerts-t15`; runtime demo pending Docker |
+| P0 | P0-T15 | Dashboards + three alerts + runbooks scaffolded | complete (S021): merged to `main` (`cb38a99`), CI 48239920479 green; runtime rules/dashboards verified; alert-fire drill still open under G0 |
+| P0 | P0-T16 | Seed script skeleton (idempotent, dev-profile gated) | complete (S022): `scripts/seed/dev/*` added; gated+idempotent; applied twice against local Postgres |
 | P0 | P0-T15 … P0-T17 | See [`../phases/PHASE-P0.md`](../phases/PHASE-P0.md) §3 | remaining |
 
 ---
