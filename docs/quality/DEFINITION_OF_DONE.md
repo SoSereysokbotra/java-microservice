@@ -28,7 +28,7 @@
 - [ ] Docs affected by the change are updated in the same commit.
 - [ ] Commit contains one logical rollback unit; implementation, tests, and required docs for that outcome stay together, while unrelated outcomes are split.
 - [ ] Commit message follows `<phase>/<service>: <imperative summary> (<BR, endpoint, or task id>)`.
-- [ ] Work is on a short-lived topic branch from current `main`; PR checks and review pass before merge. No direct commits or pushes to `main`.
+- [ ] Work is on a short-lived topic branch from current `main`, squash-merged into `main` (directly or via PR) after local verification passes; the CI run on the resulting `main` commit is green (ADR-0022).
 
 ---
 
